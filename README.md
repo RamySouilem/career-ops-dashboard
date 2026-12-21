@@ -2,6 +2,8 @@
 
 <p align="center">The open-source AI job search agent.</p>
 
+> **This is a personal fork of [career-ops](https://github.com/career-ops-hq/career-ops).** It is not an official career-ops release. It adds one thing: a local [job dashboard](job-dashboard/README.md) for following your search in the browser. Start it with `npm run jobs:dashboard` and open http://localhost:4321. Everything else is upstream career-ops.
+
 <p align="center">
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
