@@ -4,6 +4,14 @@ A small local web page for following your career-ops job search: every job with 
 
 It is read-only. It reads the files career-ops already writes and never changes them. It has no dependencies beyond what career-ops already installs.
 
+![Dashboard with stage counts, the job list and email reply badges](screenshots/dashboard.png)
+
+| Evaluation panel | Light theme | Phone |
+|---|---|---|
+| ![Evaluation rendered as score, strengths, gaps and requirement match](screenshots/evaluation.png) | ![The dashboard in light mode](screenshots/dashboard-light.png) | ![The dashboard as cards on a phone](screenshots/phone.png) |
+
+*Screenshots use made-up demo data.*
+
 ## Start it
 
 From the career-ops folder:
@@ -32,9 +40,37 @@ Then open http://localhost:4321. Set `PORT` to use another port. It listens on 1
 
 It follows the same data root as the rest of career-ops (`CAREER_OPS_ROOT`, `CAREER_OPS_DATA_DIR`, the `.career-ops-data` marker, and `CAREER_OPS_TRACKER`).
 
-## Email replies (optional)
+## Link your email (optional)
 
-The dashboard reads `data/reply-candidates.json`, the same file `reply-watch.mjs` and `paste-reply.mjs` use. To fill it automatically from Gmail, give your agent the Gmail connector and run the prompt in [gmail-check.example.md](gmail-check.example.md) on a schedule (for example twice a day). It reads your inbox, adds these optional fields to each entry, and can ask for feedback when a highly rated role turns you down:
+The dashboard reads replies from `data/reply-candidates.json`, the same file `reply-watch.mjs` and `paste-reply.mjs` use. The dashboard itself never touches your mailbox: an agent with read access to your email fills that file, and the page picks the changes up within 5 seconds. Pick one of these setups.
+
+### A. Gmail with the Claude desktop app (recommended)
+
+1. In Claude, open **Settings → Connectors** and connect **Gmail**. Sign in with the Google account you apply from.
+2. Copy [gmail-check.example.md](gmail-check.example.md) and replace `<Your name>` with the name you sign emails with. Read step 6: it replies to rejections from roles rated 4.0 or higher. Delete that step if you don't want any email sent for you.
+3. In the desktop app, open the **Code** tab, go to **Scheduled**, and create a new task:
+   - **Folder:** your career-ops folder
+   - **Prompt:** the contents of your edited copy
+   - **Schedule:** daily at 09:00 and 18:00 (cron `0 9,18 * * *`), or whatever suits you
+4. Click **Run now** once and approve the Gmail tools when asked, so later runs don't stop for permission.
+5. Open the dashboard. Replies show as badges on each job and in the "Email replies" panel, with a link back to the email.
+
+### B. Another agent CLI
+
+Any agent that can read your mail (a Gmail or IMAP MCP server, for example) works. Run the same prompt from the career-ops folder on a schedule with cron or Task Scheduler, using your CLI's headless mode. The prompt only writes `data/reply-candidates.json`.
+
+### C. No mailbox access
+
+Paste a reply by hand. It goes into the same file, and running the `reply-watch` mode in your agent labels it:
+
+```bash
+node paste-reply.mjs
+node paste-reply.mjs --file email.txt
+```
+
+### What gets written
+
+Each run adds entries with these optional fields, which the dashboard uses for the badges and stage counts:
 
 ```json
 {
