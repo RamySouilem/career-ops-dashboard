@@ -10,16 +10,20 @@
      serif headlines, figures set in mono, and one postmark-red accent for what is live or chosen. */
   /* Night edition is the default; the day edition is a switch in the masthead. */
   :root {
-    --bg: #151410; --panel: #1c1a15; --text: #ece6d7; --muted: #a59c89; --line: #2e2a24; --rule: #4d473d;
-    --accent: #ff6b3d; --good: #82c595; --warn: #e2b259; --bad: #ec8a76; --chip: #26231d; --shade: #000a;
+    /* Brand: slate teal #35555C fills buttons and the selected stage; --accent is its
+       readable tint for text, lines and focus on each theme */
+    --primary: #35555C; --on-primary: #eef4f5;
+    --bg: #121719; --panel: #182024; --text: #e3eaeb; --muted: #95a6aa; --line: #243035; --rule: #3d4f54;
+    --accent: #8fc0c9; --good: #82c595; --warn: #e2b259; --bad: #ec8a76; --chip: #1c272b; --shade: #000a;
     --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
     --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
     --radius: 3px; --ease: cubic-bezier(.16, 1, .3, 1);
     color-scheme: dark;
   }
   :root[data-theme="light"] {
-    --bg: #e8e7e2; --panel: #f0efeb; --text: #1b1a17; --muted: #5d5b54; --line: #d3d0c8; --rule: #908b80;
-    --accent: #c03d1a; --good: #2b6a3d; --warn: #855c00; --bad: #9b2f22; --chip: #dcdad3; --shade: #1b1a1766;
+    --primary: #35555C; --on-primary: #ffffff;
+    --bg: #e7ecec; --panel: #f1f4f4; --text: #162022; --muted: #526367; --line: #cfd9da; --rule: #8a9da1;
+    --accent: #35555C; --good: #2b6a3d; --warn: #855c00; --bad: #9b2f22; --chip: #d9e2e3; --shade: #16202266;
     color-scheme: light;
   }
   * { box-sizing: border-box; }
@@ -48,7 +52,9 @@
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
   .hbtn { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--rule); background: transparent; color: var(--text); font: 500 13px/1 system-ui, sans-serif;
           padding: 8px 12px; border-radius: var(--radius); cursor: pointer; transition: background-color .15s, color .15s; margin-bottom: 1px; }
-  .hbtn:hover { background: var(--text); color: var(--bg); }
+  .hbtn:hover { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .hbtn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .hbtn.primary:hover { background: color-mix(in srgb, var(--primary) 82%, var(--on-primary)); }
   .hacts { display: flex; gap: 8px; }
   .hbtn.icon-only { padding: 8px; }
   .hbtn.icon-only .ico { width: 15px; height: 15px; }
@@ -63,7 +69,8 @@
   .tile::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .2s;
     background: radial-gradient(160px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%); }
   .tile:hover::after { opacity: 1; }
-  .tile[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 0 -2px 0 var(--accent); }
+  .tile[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+  .tile[aria-pressed="true"] b, .tile[aria-pressed="true"] span { color: var(--on-primary) !important; }
   .tile[aria-pressed="true"]::after { display: none; }
   .tile b { display: block; font: 500 30px/1.1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
   .tile.zero b { color: var(--muted); }
@@ -74,7 +81,8 @@
   #toast button { border: 0; background: none; color: inherit; font: 600 13px/1 system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 2px 0; }
   .hbtn[aria-pressed="true"] { color: var(--accent); }
   .hbtn:disabled { opacity: .45; cursor: default; }
-  .hbtn:disabled:hover { background: transparent; color: var(--text); }
+  .hbtn:disabled:hover { background: transparent; border-color: var(--rule); color: var(--text); }
+  .hbtn.primary:disabled, .hbtn.primary:disabled:hover { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 
   /* Today: three short columns of what needs you now */
   .today { margin: 0 28px 26px; }
@@ -327,7 +335,7 @@
     <select id="staleDays" aria-label="Days without a reply"><option>30</option><option>45</option><option selected>60</option><option>90</option></select>
     days move to Discarded, with a “no response” note. They hide with skipped jobs. If one replies later, change its status back.</p>
   <div id="staleList"></div>
-  <div class="dlgacts"><button type="button" class="tmore" id="staleCancel">Cancel</button><button type="button" class="hbtn" id="staleGo" disabled>Archive</button></div>
+  <div class="dlgacts"><button type="button" class="tmore" id="staleCancel">Cancel</button><button type="button" class="hbtn primary" id="staleGo" disabled>Archive</button></div>
 </dialog>
 <section class="today setup" id="setup" aria-label="Get started" hidden></section>
 
@@ -933,7 +941,7 @@ function renderStatusForm(r) {
   $('dstatus').innerHTML = `<label for="dsel">Status</label>
     <select id="dsel">${(data.states || []).map((s) => `<option${s === r.status ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>
     <input id="dnote" type="text" maxlength="300" placeholder="Note (optional)" aria-label="Note for this status change">
-    <button type="button" class="hbtn" id="dsave" disabled>Save</button>`;
+    <button type="button" class="hbtn primary" id="dsave" disabled>Save</button>`;
   const sel = $('dsel'), save = $('dsave');
   sel.onchange = () => { save.disabled = sel.value === byNum(r.num).status; };
   $('dnote').onkeydown = (e) => { if (e.key === 'Enter' && !save.disabled) save.click(); };
@@ -1068,7 +1076,7 @@ function tourStep(i) {
   const box = document.createElement('div');
   box.id = 'tour'; box.className = 'tour'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', 'tourT');
   box.innerHTML = `<b id="tourT">${step[1]}</b><p>${step[2]}</p><div><span>${i + 1} of ${steps.length}</span>
-    <button type="button" class="tmore" id="tourSkip">Skip</button><button type="button" class="hbtn" id="tourNext">${i === steps.length - 1 ? 'Done' : 'Next'}</button></div>`;
+    <button type="button" class="tmore" id="tourSkip">Skip</button><button type="button" class="hbtn primary" id="tourNext">${i === steps.length - 1 ? 'Done' : 'Next'}</button></div>`;
   document.body.append(box);
   const w = box.offsetWidth;
   box.style.left = `${Math.max(12, Math.min(r.left + scrollX, scrollX + innerWidth - w - 12))}px`;

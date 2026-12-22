@@ -141,7 +141,7 @@ The prompt also writes `data/email-check.json` (`{"checked_at": "<ISO time>"}`) 
 
 ## Design
 
-The page is styled like a newspaper's listings page: newsprint and ink, serif headlines, figures in monospace, and one red accent for what is live or selected. It opens in dark mode; the sun button in the header switches to light, and the page remembers your choice. A few motion ideas come from [React Bits](https://reactbits.dev): figures that count up, a cursor spotlight on the stage counts, new activity sliding in, and a paper grain. They are rewritten in plain CSS and JavaScript, so no React Bits code is included, and the dashboard stays free of dependencies. All motion is off when your system asks for reduced motion.
+The page is styled like a newspaper's listings page: slate paper and ink, serif headlines, figures in monospace, and one slate-teal brand colour (#35555C) for buttons, what is selected and what is live. It opens in dark mode; the sun button in the header switches to light, and the page remembers your choice. A few motion ideas come from [React Bits](https://reactbits.dev): figures that count up, a cursor spotlight on the stage counts, new activity sliding in, and a paper grain. They are rewritten in plain CSS and JavaScript, so no React Bits code is included, and the dashboard stays free of dependencies. All motion is off when your system asks for reduced motion.
 
 ## Security
 
