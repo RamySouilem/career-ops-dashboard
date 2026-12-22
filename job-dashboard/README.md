@@ -56,7 +56,7 @@ The first time you open it with jobs in your tracker, a short tour points out th
 
 ### Each job
 
-- **Jobs:** every row of `data/applications.md`, sorted by stage and rating. Statuses are read the way career-ops reads them, so `applied`, `**Applied**` and translated statuses such as `Aplicado` or `Postulé` all count as Applied. Search covers company, role and notes. Click a row to see its notes.
+- **Jobs:** every row of `data/applications.md`, sorted by stage and rating. Statuses are read the way career-ops reads them, so `applied`, `**Applied**` and translated statuses such as `Aplicado` or `Postulé` all count as Applied. Search covers company, role and notes. Click a row (or press Enter on it) to open the job panel: its note, status, evaluation and documents.
 - **Documents:** for each job, its evaluation report, CV, cover letter and prep notes open in a side panel. PDFs show inline, and the evaluation is rendered as a summary (score, verdict, strengths, gaps, requirement match) followed by the full report. The folder icon opens the job's folder in your file manager, and the arrow icon opens the original posting.
 - **Change a status:** open a job and pick its new status in the side panel, with an optional note. The change runs `set-status.mjs --source web`, which also writes `data/status-log.tsv`. It refuses if the tracker changed since you opened the job. The pop-up has an Undo button for a few seconds.
 - **Ask for a referral:** jobs rated 4.0 or higher get a people icon that opens a LinkedIn search for the company, limited to your 1st and 2nd degree connections, so you can find someone to refer you.

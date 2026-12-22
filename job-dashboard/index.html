@@ -210,8 +210,9 @@
   .ibtn { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius); color: var(--muted) !important; text-decoration: none !important; transition: background-color .12s, color .12s; }
   .ibtn:hover { background: var(--chip); color: var(--text) !important; }
   .ibtn .ico { width: 15px; height: 15px; }
-  .notes td { background: var(--chip); color: var(--muted); font-size: 13px; padding-top: 8px; }
-  .notes b { color: var(--text); font-weight: 600; margin-right: 6px; }
+  /* The tracker note in the job panel, labelled, on its own line under the role */
+  .dnote { margin: 6px 0 12px; color: var(--text); font-size: 13.5px; max-width: 70ch; }
+  .dnote::before { content: "Note: "; color: var(--muted); font-weight: 600; }
 
   aside { display: flex; flex-direction: column; gap: 28px; position: sticky; top: 16px; }
   aside section { padding: 12px 0 0; }
@@ -244,7 +245,6 @@
     #rows tr.row:hover, #rows tr.row:focus-visible { background: var(--chip); }
     #rows td.score { grid-area: score; } #rows td.job { grid-area: job; } #rows td.st { grid-area: st; text-align: right; }
     #rows td.docs { grid-area: docs; margin-top: 8px; } #rows td.when { grid-area: when; margin-top: 4px; }
-    #rows tr.notes, #rows tr.notes td { display: block; }
     .sig.quiet { display: none; }
   }
 
@@ -387,6 +387,7 @@
     <button class="close" id="dclose" aria-label="Close panel"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     <h2 id="dtitle"></h2>
     <div class="role" id="drole"></div>
+    <p class="dnote" id="dtnote" hidden></p>
     <div class="dstatus" id="dstatus" hidden></div>
     <div class="tabs" id="dtabs"></div>
   </div>
@@ -437,7 +438,7 @@ const TILES = [
   ['Offer', 'Offers', (r) => stage(r) === 'Offer' || r.status === 'Hired'],
   ['Rejected', 'Rejected', (r) => stage(r) === 'Rejected'],
 ];
-let data = null, dataJson = '', prev = null, sortKey = 'status', sortDir = 1, tileFilter = null, open = new Set(), flash = new Set();
+let data = null, dataJson = '', prev = null, sortKey = 'status', sortDir = 1, tileFilter = null, flash = new Set();
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -528,26 +529,25 @@ function renderRows() {
     const fu = dueFollowup(r);
     const follow = fu ? `<div class="sig"><span class="pill p-due">${icon('clock')}Follow up · applied ${fu.days} days ago</span></div>` : '';
     const dim = ['Rejected', 'SKIP', 'Discarded'].includes(stage(r)) ? 'dim' : '';
-    return `<tr class="row ${dim} ${flash.has(r.num) ? 'flash' : ''}" data-n="${r.num}" tabindex="0" aria-expanded="${open.has(r.num)}">
+    return `<tr class="row ${dim} ${flash.has(r.num) ? 'flash' : ''}" data-n="${r.num}" tabindex="0" aria-haspopup="dialog" title="Open ${esc(r.company)}">
       <td class="score ${r.score ? scoreCls(r.score) : ''}">${r.score ? r.score.toFixed(1) : '–'}</td>
       <td class="job"><b>${esc(r.company)}</b><div class="role">${esc(r.role)}</div></td>
       <td class="st"><span class="pill p-${esc(r.status)}">${esc(r.status)}</span>${email}${follow}</td>
       <td class="when">${esc(r.date)}</td>
-      <td class="docs"><div class="dl">${links}${tools ? `<span class="tools">${tools}</span>` : ''}</div></td></tr>` +
-      (open.has(r.num) ? `<tr class="notes"><td></td><td colspan="4"><b>Notes</b>${esc(r.notes) || 'No notes.'}</td></tr>` : '');
+      <td class="docs"><div class="dl">${links}${tools ? `<span class="tools">${tools}</span>` : ''}</div></td></tr>`;
   }).join('') || `<tr><td colspan="5" class="empty">${data.rows.length
     ? `No jobs match${$('q').value ? ` “${esc($('q').value)}”` : ' this filter'}.`
     : `No jobs yet. Give career-ops a job posting to evaluate and it shows up here.${data.tracker ? ` (Looking for the tracker at <code>${esc(data.tracker)}</code>.)` : ''}`}</td></tr>`;
-  const toggle = (tr) => { const n = +tr.dataset.n; open.has(n) ? open.delete(n) : open.add(n); renderRows(); $('rows').querySelector(`tr[data-n="${n}"]`)?.focus(); };
+  // A row opens the job's panel: evaluation, documents, status and notes in one place
   $('rows').querySelectorAll('tr.row').forEach((tr) => {
     tr.onclick = (e) => {
       const a = e.target.closest('a');
       if (a && a.dataset.reveal) { e.preventDefault(); const r = byNum(+tr.dataset.n); return reveal(r.cv, r.company); }
       if (a && !a.dataset.tab) return;
       if (a) { e.preventDefault(); return openPreview(+tr.dataset.n, a.dataset.tab); }
-      toggle(tr);
+      openPreview(+tr.dataset.n);
     };
-    tr.onkeydown = (e) => { if (e.target === tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(tr); } };
+    tr.onkeydown = (e) => { if (e.target === tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPreview(+tr.dataset.n); } };
   });
 }
 
@@ -781,6 +781,7 @@ function openSettings(tab) {
   settingsData = null; // re-read the files each time the panel opens
   $('dtitle').textContent = 'Settings that shape your results';
   $('drole').textContent = 'Read from your career-ops files. Only the On and Off switches change them.';
+  $('dtnote').hidden = true;
   $('dstatus').hidden = true;
   lastFocus = document.activeElement;
   document.body.classList.add('preview');
@@ -808,12 +809,18 @@ function openPreview(num, tab) {
   const r = byNum(num);
   preview = { num, tab: tab || TABS.find(([k]) => r[k])?.[0] || 'report' };
   $('dtitle').textContent = r.company;
-  $('drole').textContent = `${r.role}${r.notes ? ' · ' + r.notes : ''}`;
+  paintHead(r);
   renderStatusForm(r);
   lastFocus = document.activeElement;
   document.body.classList.add('preview');
   showTab();
   $('dclose').focus();
+}
+// Panel header: role, then the tracker note on its own line
+function paintHead(r) {
+  $('drole').textContent = r.role;
+  $('dtnote').textContent = r.notes || '';
+  $('dtnote').hidden = !r.notes;
 }
 let lastFocus = null;
 function closePreview() { document.body.classList.remove('preview'); preview = null; $('dbody').innerHTML = ''; lastFocus?.focus?.(); }
@@ -865,7 +872,7 @@ function render() {
   $('archiveBtn').hidden = !data.rows.some((r) => stage(r) === 'Applied');
   // Keep an open job panel in step with the tracker
   const r = preview && !preview.settings && byNum(preview.num);
-  if (r) $('drole').textContent = `${r.role}${r.notes ? ' · ' + r.notes : ''}`;
+  if (r) paintHead(r);
   if (r && $('dsel') && document.activeElement !== $('dsel')) { $('dsel').value = r.status; $('dsave').disabled = true; }
 }
 
