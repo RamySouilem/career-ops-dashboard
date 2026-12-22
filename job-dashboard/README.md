@@ -2,7 +2,7 @@
 
 A small local web page for following your career-ops job search: every job with its rating, the tailored CV, cover letter and evaluation for each one, live status changes as applications go out, and email replies.
 
-It reads the files career-ops already writes. It changes only two things, and only when you do it on the page: a job's status, through career-ops' own `set-status.mjs` (the same locked and logged write path every career-ops mode uses), and whether a job board, search query or company is switched on in `portals.yml`. It has no dependencies beyond what career-ops already installs.
+It reads the files career-ops already writes. It changes only three things, and only when you do it on the page: a job's status, through career-ops' own `set-status.mjs` (the same locked and logged write path every career-ops mode uses); quiet applications you archive, through `close-stale.mjs`; and whether a job board, search query or company is switched on in `portals.yml`. It has no dependencies beyond what career-ops already installs.
 
 ![Dashboard with stage counts, the job list and email reply badges](screenshots/dashboard.png)
 
@@ -41,10 +41,11 @@ A fresh install shows a **Get started** checklist: add your CV, say what you're 
 
 ## What it shows
 
-- **Jobs:** every row of `data/applications.md`, sorted by stage and rating. Statuses are read the way career-ops reads them, so `applied`, `**Applied**` and translated statuses such as `Aplicado` or `Postulé` all count as Applied. Skipped and discarded jobs are hidden until you tick "Show skipped". Search covers company, role and notes. Click a row to see its notes.
+- **Jobs:** every row of `data/applications.md`, sorted by stage and rating. Statuses are read the way career-ops reads them, so `applied`, `**Applied**` and translated statuses such as `Aplicado` or `Postulé` all count as Applied. Skipped, discarded and archived jobs are hidden until you tick "Show skipped and archived". Search covers company, role and notes. Click a row to see its notes.
 - **Today:** the first stage count filters the list to jobs that need you now: an email that needs a reply (an interview invite, an offer or a request), an application whose follow-up is due by career-ops' own cadence rules (`followup-cadence.mjs`, set in `config/profile.yml`), or an evaluated job whose CV and cover letter are ready. A due follow-up also shows as a badge on the job.
 - **Stage counts:** ready to apply, applied, replied, interviews, offers, rejected. Click one to filter the list.
 - **Documents:** for each job, its evaluation report, CV, cover letter and prep notes open in a side panel. PDFs show inline, and the evaluation is rendered as a summary (score, verdict, strengths, gaps, requirement match) followed by the full report. The folder icon opens the job's folder in your file manager, and the arrow icon opens the original posting.
+- **Archive quiet applications:** "Archive quiet" next to the job list finds applications with no reply for 30, 45, 60 or 90 days and shows them before anything changes. Confirm and career-ops' own `close-stale.mjs` moves them to Discarded with a "no response" note and a status-log line. Applications with a recent follow-up, interview or status change are kept. Archived jobs hide with skipped ones; tick "Show skipped and archived" to see them, and change a status back if a reply comes.
 - **Ask for a referral:** jobs rated 4.0 or higher get a people icon that opens a LinkedIn search for the company, limited to your 1st and 2nd degree connections, so you can find someone to refer you.
 - **Change a status:** open a job and pick its new status in the side panel, with an optional note. The change runs `set-status.mjs --source web`, which also writes `data/status-log.tsv`. It refuses if the tracker changed since you opened the job. The pop-up has an Undo button for a few seconds.
 - **Shortcuts and memory:** press `/` to jump to search. Your stage filter, sort order, search and "Show skipped" setting survive a reload.

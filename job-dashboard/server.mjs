@@ -2,8 +2,8 @@
 // Local job search dashboard.
 //   node job-dashboard/server.mjs        → http://localhost:4321
 // Reads the tracker, reports and output/ files. It writes only when you ask on the page:
-// a status change (through career-ops' own set-status.mjs) or switching a source on or
-// off in portals.yml.
+// a status change (through career-ops' own set-status.mjs), archiving quiet applications
+// (close-stale.mjs), or switching a source on or off in portals.yml.
 
 import { createServer } from 'node:http';
 import { spawn, execFile } from 'node:child_process';
@@ -330,6 +330,19 @@ function togglePortal(listKey, name, enabled) {
   renameSync(tmp, path);
   return null;
 }
+// Quiet applications: career-ops' own close-stale.mjs finds Applied rows with no reply for
+// N days and, when you confirm, marks them Discarded with a "no response" note and a log line.
+function closeStale(days, confirm) {
+  const args = [join(HERE, '..', 'close-stale.mjs'), '--days', String(days)];
+  if (confirm) args.push('--confirm');
+  return new Promise((done) => execFile(process.execPath, args,
+    { cwd: join(HERE, '..'), env: { ...process.env, CAREER_OPS_ROOT: ROOT }, timeout: 30000, maxBuffer: 4e6 },
+    (err, stdout, stderr) => {
+      try { done({ ok: !err, ...JSON.parse(stdout) }); }
+      catch { done({ ok: false, message: String(stderr || err?.message || '').trim().split(/\r?\n/).pop() }); }
+    }));
+}
+const staleDays = (v) => { const n = Number(v); return Number.isInteger(n) && n >= 14 && n <= 365 ? n : null; };
 const sameOrigin = (req) => {
   const origin = req.headers.origin;
   return Boolean(origin) && HOSTS.has(origin.replace(/^http:\/\//, '')) && String(req.headers['content-type']).startsWith('application/json');
@@ -365,6 +378,25 @@ createServer((req, res) => {
       if (text == null) { res.writeHead(404); return res.end('Not found'); }
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       return res.end(JSON.stringify(parseReport(text)));
+    }
+    if (url.pathname === '/api/stale') {
+      const days = staleDays(url.searchParams.get('days') || 60);
+      if (!days) { res.writeHead(400); return res.end(); }
+      return closeStale(days, false).then((out) => {
+        res.writeHead(out.ok ? 200 : 500, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        res.end(JSON.stringify(out.ok ? { days, candidates: (out.candidates || []).map(({ num, company, role, ageDays }) => ({ num, company, role, ageDays })), skipped: (out.skipped || []).length } : { message: out.message }));
+      });
+    }
+    if (url.pathname === '/api/archive' && req.method === 'POST') {
+      if (!sameOrigin(req)) { res.writeHead(403); return res.end(); }
+      if (DEMO) { res.writeHead(403, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: false, message: 'this is the demo, so archiving is off' })); }
+      return readJson(req).then(async (b) => {
+        const days = staleDays(b.days);
+        if (!days) { res.writeHead(400); return res.end(); }
+        const out = await closeStale(days, true);
+        res.writeHead(out.ok ? 200 : 409, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: out.ok, closed: out.metadata?.closed ?? 0, message: out.message }));
+      }, () => { res.writeHead(400); res.end(); });
     }
     if (url.pathname === '/api/toggle' && req.method === 'POST') {
       if (!sameOrigin(req)) { res.writeHead(403); return res.end(); }
