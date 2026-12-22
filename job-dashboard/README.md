@@ -1,4 +1,4 @@
-﻿# Job dashboard
+# Job dashboard
 
 A small local web page for following your career-ops job search: every job with its rating, the tailored CV, cover letter and evaluation for each one, live status changes as applications go out, and email replies.
 
