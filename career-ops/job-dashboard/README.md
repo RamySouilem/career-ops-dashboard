@@ -18,7 +18,7 @@ It reads the files career-ops already writes, and changes them only when you pre
 
 ## Install
 
-Not technical? The [project page](../.github/README.md#download-and-install) walks through it: download, double-click the installer, then the **Job search** icon on your desktop.
+Not technical? The [project page](../../README.md#download-and-install) walks through it: download, double-click the installer, then the **Job search** icon on your desktop.
 
 From a terminal, in the career-ops folder:
 

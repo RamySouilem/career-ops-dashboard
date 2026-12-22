@@ -1,7 +1,7 @@
 #!/bin/bash
 # Double-click to set up career-ops and its job dashboard on a Mac, then put a
 # "Job search" icon on the desktop. Safe to run again: every step checks first.
-cd "$(dirname "$0")" || exit 1
+cd "$(dirname "$0")/career-ops" || exit 1
 ROOT="$PWD"
 
 say() { printf '\n\033[36m%s\033[0m\n' "$1"; }
