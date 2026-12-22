@@ -14,21 +14,25 @@ It is read-only. It reads the files career-ops already writes and never changes 
 
 ## Start it
 
-From the career-ops folder:
+Run `npm install` once if you haven't, then from the career-ops folder:
 
 ```bash
 npm run jobs:dashboard
 ```
 
-Then open http://localhost:4321. Set `PORT` to use another port. It listens on 127.0.0.1 only.
+Then open http://localhost:4321. `node job-dashboard/server.mjs` does the same thing. When it starts, it prints the data folder it reads, so you can check it found your files.
+
+To use another port, set `PORT` (`PORT=4322 npm run jobs:dashboard` on macOS and Linux, `$env:PORT=4322; npm run jobs:dashboard` in PowerShell). It listens on 127.0.0.1 only. It works on Windows, macOS and Linux with the Node.js version career-ops needs.
+
+A fresh install with no jobs yet shows an empty dashboard with a hint. Jobs appear as soon as career-ops evaluates its first posting.
 
 ## What it shows
 
-- **Jobs:** every row of `data/applications.md`, sorted by stage and rating. Skipped and discarded jobs are hidden until you tick "Show skipped". Search covers company, role and notes. Click a row to see its notes.
+- **Jobs:** every row of `data/applications.md`, sorted by stage and rating. Statuses are read the way career-ops reads them, so `applied`, `**Applied**` and translated statuses such as `Aplicado` or `Postulé` all count as Applied. Skipped and discarded jobs are hidden until you tick "Show skipped". Search covers company, role and notes. Click a row to see its notes.
 - **Stage counts:** ready to apply, applied, replied, interviews, offers, rejected. Click one to filter the list.
 - **Documents:** for each job, its evaluation report, CV, cover letter and prep notes open in a side panel. PDFs show inline, and the evaluation is rendered as a summary (score, verdict, strengths, gaps, requirement match) followed by the full report. The folder icon opens the job's folder in your file manager, and the arrow icon opens the original posting.
 - **Live activity:** the page checks every 5 seconds. Status changes from `set-status.mjs` (read from `data/status-log.tsv`) and any change seen while the page is open show up in the feed and as a pop-up.
-- **Email replies:** entries in `data/reply-candidates.json`, labelled as interview invite, rejection, offer, needs your action or receipt confirmation, with a link to the email. A job with a reply gets a badge, and the stage counts move with it.
+- **Email replies:** entries in `data/reply-candidates.json`, labelled as interview invite, rejection, offer, needs your action or receipt confirmation, with a link to the email. A job with a reply gets a badge, and the stage counts move with it. Replies without a `tracker_num` (for example from `paste-reply.mjs`) are matched to a job by the sender's domain, but only when exactly one company fits and the sender isn't a mail provider or an applicant tracking system.
 
 ## Where it finds documents
 
@@ -87,6 +91,7 @@ Each run adds entries with these optional fields, which the dashboard uses for t
 
 ## Security
 
-- The server only serves files under `output/`, `reports/` and `jds/`, and refuses paths that leave them.
+- It answers only requests addressed to `localhost` or `127.0.0.1`, so other websites can't read your job data, even through DNS rebinding.
+- The server only serves files under `output/`, `reports/` and `jds/`, and refuses paths that leave them. HTML files are shown sandboxed, with scripts off.
 - Opening a folder is a POST that only works from the dashboard's own page, and only for files under `output/`.
 - Links from emails and reports open only if they are `http(s)`; Gmail links only if they point at `mail.google.com`.

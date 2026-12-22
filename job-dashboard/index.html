@@ -72,8 +72,8 @@
   .s-hi { color: var(--good); } .s-mid { color: var(--warn); } .s-lo { color: var(--bad); }
 
   .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; font-size: 12px; background: var(--chip); white-space: nowrap; }
-  .p-Applied { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
-  .p-Responded, .p-Interview, .p-Offer, .p-Hired { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+  .p-Applied, .p-Speculative { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .p-Responded, .p-Assessment, .p-Interview, .p-Offer, .p-Hired { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
   .p-Rejected { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
   .p-SKIP, .p-Discarded { color: var(--muted); }
   td.st { white-space: nowrap; }
@@ -241,7 +241,7 @@ const ICON = {
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
 };
 const icon = (n) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
-const ORDER = ['Offer', 'Interview', 'Responded', 'Applied', 'Evaluated', 'Hired', 'Rejected', 'Discarded', 'SKIP'];
+const ORDER = ['Offer', 'Interview', 'Assessment', 'Responded', 'Applied', 'Speculative', 'Evaluated', 'Hired', 'Rejected', 'Discarded', 'SKIP'];
 // Email reply signals (from the Gmail check) → label and the stage they imply
 const SIGNALS = {
   interview_invite: ['Interview invite', 'Interview'],
@@ -254,17 +254,17 @@ const SIGNALS = {
 // Stage = tracker status, moved forward by an email reply while the tracker still says Applied/Evaluated
 function stage(r) {
   const s = SIGNALS[r.email]?.[1];
-  return s && ['Applied', 'Evaluated', 'Responded'].includes(r.status) ? s : r.status;
+  return s && ['Applied', 'Speculative', 'Evaluated', 'Responded'].includes(r.status) ? s : r.status;
 }
 const TILES = [
   ['Ready', 'Ready to apply', (r) => r.status === 'Evaluated' && r.cover && !r.email],
   ['Applied', 'Applied', (r) => stage(r) === 'Applied'],
   ['Responded', 'Replied', (r) => stage(r) === 'Responded'],
-  ['Interview', 'Interviews', (r) => stage(r) === 'Interview'],
+  ['Interview', 'Interviews', (r) => ['Interview', 'Assessment'].includes(stage(r))],
   ['Offer', 'Offers', (r) => stage(r) === 'Offer' || r.status === 'Hired'],
   ['Rejected', 'Rejected', (r) => stage(r) === 'Rejected'],
 ];
-let data = null, prev = null, sortKey = 'status', sortDir = 1, tileFilter = null, open = new Set(), flash = new Set();
+let data = null, dataJson = '', prev = null, sortKey = 'status', sortDir = 1, tileFilter = null, open = new Set(), flash = new Set();
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -335,7 +335,9 @@ function renderRows() {
       <td class="when">${esc(r.date)}</td>
       <td class="docs"><div class="dl">${links}${tools ? `<span class="tools">${tools}</span>` : ''}</div></td></tr>` +
       (open.has(r.num) ? `<tr class="notes"><td></td><td colspan="4"><b>Notes</b>${esc(r.notes) || 'No notes.'}</td></tr>` : '');
-  }).join('') || `<tr><td colspan="5" class="empty">No jobs match${$('q').value ? ` “${esc($('q').value)}”` : ' this filter'}.</td></tr>`;
+  }).join('') || `<tr><td colspan="5" class="empty">${data.rows.length
+    ? `No jobs match${$('q').value ? ` “${esc($('q').value)}”` : ' this filter'}.`
+    : `No jobs yet. Give career-ops a job posting to evaluate and it shows up here.${data.tracker ? ` (Looking for the tracker at <code>${esc(data.tracker)}</code>.)` : ''}`}</td></tr>`;
   const toggle = (tr) => { const n = +tr.dataset.n; open.has(n) ? open.delete(n) : open.add(n); renderRows(); $('rows').querySelector(`tr[data-n="${n}"]`)?.focus(); };
   $('rows').querySelectorAll('tr.row').forEach((tr) => {
     tr.onclick = (e) => {
@@ -517,7 +519,7 @@ function renderReplies() {
           <div>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer" title="Open in Gmail">${esc(m.subject || '(no subject)')}</a>` : esc(m.subject || '')}</div>
           <div class="when">${esc(String(m.date || '').slice(0, 16).replace('T', ' '))}${r ? ` · ${esc(r.role)}` : ''}</div>${FEEDBACK[m.feedback_request] ? `<div class="when">${FEEDBACK[m.feedback_request]}</div>` : ''}</li>`;
       }).join('')}</ul>`
-    : '<p class="empty">No replies yet. Gmail is checked twice a day (9:00 and 18:00) for answers from the companies you applied to.</p>';
+    : '<p class="empty">No replies yet. To see answers from companies here, link your email: see “Link your email” in job-dashboard/README.md.</p>';
 }
 
 function render() { renderTiles(); renderRows(); renderFeed(); renderReplies(); }
@@ -546,15 +548,15 @@ function diff() {
 async function load() {
   try {
     const res = await fetch('/api/state', { cache: 'no-store' });
-    const next = await res.json();
+    const text = await res.text();
     const dot = $('dot'); dot.classList.remove('off', 'tick'); void dot.offsetWidth; dot.classList.add('tick');
-    if (data && next.updated === data.updated && next.log.length === data.log.length && next.replies.length === data.replies.length) {
+    if (text === dataJson) {
       $('updated').textContent = `Live · checked ${new Date().toLocaleTimeString()}`;
       return;
     }
-    prev = data; data = next; diff(); render();
+    prev = data; data = JSON.parse(text); dataJson = text; diff(); render();
     $('dot').classList.remove('off');
-    $('updated').textContent = `Live · tracker changed ${new Date(data.updated).toLocaleString()}`;
+    $('updated').textContent = data.updated ? `Live · tracker changed ${new Date(data.updated).toLocaleString()}` : 'Live · no tracker yet';
   } catch {
     $('dot').classList.add('off');
     $('updated').textContent = 'Offline: is the dashboard server running?';

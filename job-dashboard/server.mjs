@@ -9,12 +9,17 @@ import { readFileSync, readdirSync, existsSync, statSync, createReadStream } fro
 import { join, resolve, dirname, sep, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getCareerOpsRoot, resolveTrackerPath } from '../path-resolver.mjs';
-import { resolveColumns, parseTrackerRow } from '../tracker-parse.mjs';
+import { resolveColumns, parseTrackerRow, parseScore } from '../tracker-parse.mjs';
+import { loadCanonicalStates, resolveCanonicalState, stripStatusDecoration } from '../tracker-utils.mjs';
 import { load as loadYaml } from 'js-yaml';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = getCareerOpsRoot();
 const PORT = Number(process.env.PORT) || 4321;
+const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
+const STATES = loadCanonicalStates(join(HERE, '..', 'templates', 'states.yml'));
+// "applied", "**Aplicado**" or "Interview 2026-12-01" all read as the canonical label
+const canonicalStatus = (s) => resolveCanonicalState(stripStatusDecoration(s), STATES) || s;
 
 const read = (p) => { try { return readFileSync(p, 'utf8'); } catch { return null; } };
 const rel = (p) => p.slice(ROOT.length + 1).split(sep).join('/');
@@ -28,6 +33,7 @@ function applicationFolders() {
   const byCompany = new Map();
   if (!existsSync(out)) return { byReport, byCompany };
   for (const batch of readdirSync(out).filter((d) => d.startsWith('applications-')).sort()) {
+    if (!statSync(join(out, batch)).isDirectory()) continue;
     for (const company of readdirSync(join(out, batch))) {
       const dir = join(out, batch, company);
       if (!statSync(dir).isDirectory()) continue;
@@ -55,13 +61,34 @@ function statusLog(trackerPath) {
   return text.split(/\r?\n/).filter(Boolean).map((l) => {
     const [num, date, from, to, source, note] = l.split('\t');
     return { num: Number(num), date, from, to, source, note };
-  }).filter((e) => !Number.isNaN(e.num));
+  }).filter((e) => !Number.isNaN(e.num) && e.date && e.to);
 }
 
 function replies() {
   const text = read(join(ROOT, 'data', 'reply-candidates.json'));
   if (!text) return [];
-  try { const j = JSON.parse(text); return Array.isArray(j) ? j : j.candidates || []; } catch { return []; }
+  try {
+    const j = JSON.parse(text);
+    const list = Array.isArray(j) ? j : j?.candidates;
+    return Array.isArray(list) ? list.filter((m) => m && typeof m === 'object') : [];
+  } catch { return []; }
+}
+
+// Replies with no tracker_num (paste-reply.mjs, reply-watch.mjs): match the sender's domain
+// to a company name, but only when exactly one company fits. Mail and ATS domains never match.
+const SHARED_DOMAINS = /^(gmail|googlemail|outlook|hotmail|live|yahoo|icloud|me|proton|protonmail|gmx|web|t-online|greenhouse|greenhouse-mail|lever|hire|ashbyhq|workable|smartrecruiters|myworkday|workday|personio|recruitee|teamtailor|bamboohr|jobvite|icims|successfactors|linkedin|indeed|xing|stepstone)$/;
+function matchByDomain(from, rows) {
+  const domain = String(from || '').match(/@([^>\s]+)/)?.[1]?.toLowerCase();
+  if (!domain) return null;
+  const parts = domain.split('.').slice(0, -1);
+  if (parts.some((l) => SHARED_DOMAINS.test(l))) return null;
+  const labels = parts.map((l) => l.replace(/-/g, '')).filter((l) => l.length >= 3);
+  const hits = rows.filter((r) => {
+    const c = slug(r.company).replace(/-/g, '');
+    if (c.length < 3) return false;
+    return labels.some((l) => l === c || (Math.min(l.length, c.length) >= 5 && (l.startsWith(c) || c.startsWith(l))));
+  });
+  return new Set(hits.map((r) => r.company.toLowerCase())).size === 1 ? hits : null;
 }
 
 function state() {
@@ -70,31 +97,40 @@ function state() {
   const colmap = resolveColumns(lines);
   const { byReport, byCompany } = applicationFolders();
   const cvs = looseCvs();
-  const reps = replies();
-  // Latest email reply per tracker row (written by the Gmail check as `tracker_num`)
-  const lastReply = new Map();
-  for (const m of reps) {
-    const n = Number(m.tracker_num);
-    if (!n) continue;
-    if (!lastReply.has(n) || String(m.date || '') > String(lastReply.get(n).date || '')) lastReply.set(n, m);
-  }
   const rows = lines.map((l) => parseTrackerRow(l, colmap)).filter(Boolean).map((r) => {
     const reportLink = mdLinkTarget(r.report);
     const reportPath = reportLink ? rel(resolve(dirname(trackerPath), reportLink)) : null;
     const reportNum = Number(r.report.match(/\[(\d+)\]/)?.[1]) || r.num;
     const app = byReport.get(reportNum) || byReport.get(r.num) || null;
     const cs = slug(r.company);
-    const cv = app?.cv || [...cvs].reverse().find((f) => f.includes(`-${cs}`)) || null;
+    const cv = app?.cv || (cs && [...cvs].reverse().find((f) => f.includes(`-${cs}`))) || null;
     return {
       num: r.num, date: r.date, company: r.company, role: r.role,
-      score: parseFloat(r.score) || null, status: r.status, notes: r.notes,
+      score: parseScore(r.score) || null, status: canonicalStatus(r.status), notes: r.notes,
       url: r.url || null, report: reportPath && existsSync(join(ROOT, reportPath)) ? reportPath : null,
       cv, cover: app?.cover || null, prep: app?.notes || null, folder: app?.folder || null,
       hasFolder: Boolean(app || byCompany.get(cs)),
-      email: lastReply.get(r.num)?.signal || null,
+      email: null,
     };
   });
-  return { rows, log: statusLog(trackerPath), replies: reps, updated: existsSync(trackerPath) ? statSync(trackerPath).mtimeMs : 0 };
+  // Latest classified email reply per row: tracker_num (the Gmail check) or the sender's domain
+  const reps = replies();
+  const latest = new Map();
+  for (const m of reps) {
+    const n = Number(m.tracker_num);
+    const hits = n ? rows.filter((r) => r.num === n) : matchByDomain(m.from, rows);
+    if (!hits) continue;
+    if (!n && hits.length === 1) m.tracker_num = hits[0].num;
+    for (const r of hits) {
+      if (!m.signal) continue;
+      const cur = latest.get(r.num);
+      if (!cur || String(m.date || '') >= String(cur.date || '')) latest.set(r.num, m);
+    }
+  }
+  for (const r of rows) r.email = latest.get(r.num)?.signal || null;
+  const found = existsSync(trackerPath);
+  return { rows, log: statusLog(trackerPath).map((e) => ({ ...e, to: canonicalStatus(e.to) })), replies: reps,
+    updated: found ? statSync(trackerPath).mtimeMs : 0, tracker: found ? null : trackerPath };
 }
 
 // Evaluation report → { title, meta: {Score, URL, …}, summary: Machine Summary YAML, body: remaining markdown }
@@ -117,6 +153,9 @@ const SERVABLE = ['output', 'reports', 'jds'];
 
 createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  // Only answer requests addressed to this machine by name, so a web page can't
+  // read your job data through DNS rebinding.
+  if (!HOSTS.has(String(req.headers.host).toLowerCase())) { res.writeHead(421); return res.end('Misdirected request'); }
   try {
     if (url.pathname === '/') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
@@ -136,7 +175,7 @@ createServer((req, res) => {
     if (url.pathname === '/api/reveal' && req.method === 'POST') {
       // Opens File Explorer with the file selected. Same-origin only, so other sites can't trigger it.
       const origin = req.headers.origin;
-      if (origin && origin !== `http://localhost:${PORT}` && origin !== `http://127.0.0.1:${PORT}`) { res.writeHead(403); return res.end(); }
+      if (!origin || !HOSTS.has(origin.replace(/^http:\/\//, ''))) { res.writeHead(403); return res.end(); }
       const p = resolve(ROOT, url.searchParams.get('p') || '');
       if (!p.startsWith(join(ROOT, 'output') + sep) || !existsSync(p)) { res.writeHead(404); return res.end('Not found'); }
       if (process.platform === 'win32') spawn('explorer.exe', [`/select,${p}`], { detached: true, stdio: 'ignore' }).unref();
@@ -147,11 +186,28 @@ createServer((req, res) => {
       const p = resolve(ROOT, url.searchParams.get('p') || '');
       const inside = SERVABLE.some((d) => p.startsWith(join(ROOT, d) + sep));
       if (!inside || !existsSync(p) || !statSync(p).isFile()) { res.writeHead(404); return res.end('Not found'); }
-      res.writeHead(200, { 'content-type': TYPES[extname(p).toLowerCase()] || 'application/octet-stream' });
+      const type = TYPES[extname(p).toLowerCase()] || 'application/octet-stream';
+      const headers = { 'content-type': type, 'x-content-type-options': 'nosniff' };
+      // HTML from output/ or jds/ is shown, never run: no scripts, no access to this page.
+      // (PDFs are left alone: a sandboxed PDF won't open in Chrome's viewer.)
+      if (type.startsWith('text/html')) headers['content-security-policy'] = 'sandbox';
+      res.writeHead(200, headers);
       return createReadStream(p).pipe(res);
     }
     res.writeHead(404); res.end('Not found');
   } catch (err) {
     res.writeHead(500); res.end(String(err.message));
   }
-}).listen(PORT, '127.0.0.1', () => console.log(`Job dashboard: http://localhost:${PORT}`));
+})
+  .on('error', (err) => {
+    console.error(err.code === 'EADDRINUSE'
+      ? `Port ${PORT} is already in use. Is the dashboard already running? Open http://localhost:${PORT}, or set the PORT environment variable to use another port.`
+      : err.message);
+    process.exit(1);
+  })
+  .listen(PORT, '127.0.0.1', () => {
+    const tracker = resolveTrackerPath(ROOT);
+    console.log(`Job dashboard: http://localhost:${PORT}`);
+    console.log(`Data folder:   ${ROOT}`);
+    if (!existsSync(tracker)) console.log(`No tracker yet at ${tracker}. Jobs show up once career-ops evaluates its first one.`);
+  });
