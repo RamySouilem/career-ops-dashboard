@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job search dashboard</title>
+<script>document.documentElement.dataset.theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';</script>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header>
+  <div class="masthead"><h1>Job search</h1><div class="dateline" id="dateline"></div></div>
+  <span class="live"><span class="dot" id="dot"></span><span id="updated">Loading…</span></span>
+  <div class="hacts"><button type="button" class="hbtn icon-only" id="helpBtn" aria-label="Show the tour" title="Show the tour (?)">?</button><button type="button" class="hbtn icon-only" id="bellBtn"></button><button type="button" class="hbtn icon-only" id="themeBtn"></button>
+  <button type="button" class="hbtn" id="findBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Find new jobs</button><button type="button" class="hbtn primary" id="rateBtn">Rate a job</button>
+  <button type="button" class="hbtn" id="settingsBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</button></div>
+</header>
+<section class="work" id="work" aria-live="polite" aria-label="Running task" hidden></section>
+
+<div class="tiles" id="tiles" role="group" aria-label="Filter by stage"></div>
+<dialog id="archiveDlg" class="dlg" aria-labelledby="archiveT">
+  <h2 id="archiveT">Archive quiet applications</h2>
+  <p>Applications with no reply for
+    <select id="staleDays" aria-label="Days without a reply"><option>30</option><option>45</option><option selected>60</option><option>90</option></select>
+    days move to Discarded, with a “no response” note. They hide with skipped jobs. If one replies later, change its status back.</p>
+  <div id="staleList"></div>
+  <div class="dlgacts"><button type="button" class="tmore" id="staleCancel">Cancel</button><button type="button" class="hbtn primary" id="staleGo" disabled>Archive</button></div>
+</dialog>
+<dialog id="rateDlg" class="dlg wide" aria-labelledby="rateT">
+  <h2 id="rateT">Rate a job</h2>
+  <p>Paste the link to a job posting, or the whole job description. The AI reads it, scores how well it fits your CV and your search, writes an evaluation, and adds the job to your list. It takes a few minutes, and you can keep using the dashboard meanwhile.</p>
+  <div class="form"><div class="f"><label for="rateIn">Job link or description</label>
+    <textarea id="rateIn" placeholder="https://… or paste the job description"></textarea></div></div>
+  <div id="aiNote"></div>
+  <div class="dlgacts"><button type="button" class="tmore" id="rateCancel">Cancel</button><button type="button" class="hbtn primary" id="rateGo">Rate this job</button></div>
+</dialog>
+<dialog id="findDlg" class="dlg wide" aria-labelledby="findT">
+  <h2 id="findT">Find new jobs</h2>
+  <p>Checking looks at every job board, search and company that's switched on in Settings, and keeps the postings whose titles match your search. Nothing is rated yet: pick the ones worth a closer look.</p>
+  <div class="formacts"><button type="button" class="hbtn primary" id="scanGo">Check job boards now</button><span class="msg" id="scanMsg"></span></div>
+  <div class="bar"><h2 id="poolT">Waiting to be rated <span class="count" id="poolCount"></span></h2>
+    <input type="search" id="poolQ" placeholder="Search company, title or place" aria-label="Search jobs waiting to be rated">
+    <label class="chk"><input type="checkbox" id="poolNew"> Only from the last check</label></div>
+  <ul class="pool" id="poolList"></ul>
+  <div class="dlgacts"><button type="button" class="tmore" id="poolMore" hidden>Show more</button><button type="button" class="hbtn" id="findClose">Close</button></div>
+</dialog>
+<dialog id="wizDlg" class="dlg wide" aria-labelledby="wizT">
+  <h2 id="wizT">Set up your search</h2>
+  <div class="wsteps" id="wizSteps"></div>
+  <div id="wizBody"></div>
+</dialog>
+<section class="today setup" id="setup" aria-label="Set up your search" hidden></section>
+
+<main>
+  <section>
+    <div class="bar">
+      <h2>Jobs <span class="count" id="count"></span></h2>
+      <input type="search" id="q" placeholder="Search company, role or notes   /" aria-label="Search jobs" aria-keyshortcuts="/">
+      <label class="chk"><input type="checkbox" id="showSkipped"> Show skipped and archived</label>
+      <button type="button" class="tmore" id="archiveBtn">Archive quiet</button>
+    </div>
+    <table>
+      <thead><tr>
+        <th data-k="score"><button type="button">Rating<span class="arrow"></span></button></th>
+        <th data-k="company"><button type="button">Job<span class="arrow"></span></button></th>
+        <th data-k="status"><button type="button">Status<span class="arrow"></span></button></th>
+        <th data-k="date"><button type="button">Date<span class="arrow"></span></button></th>
+        <th><span>Documents</span></th>
+      </tr></thead>
+      <tbody id="rows"><tr><td colspan="5" class="empty">Loading jobs…</td></tr></tbody>
+    </table>
+  </section>
+
+  <aside>
+    <section>
+      <h2>Live activity</h2>
+      <ul class="feed" id="feed"></ul>
+    </section>
+    <section>
+      <h2>Email replies</h2>
+      <div id="replies"></div>
+    </section>
+  </aside>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="shade"></div>
+<div id="drawer" role="dialog" aria-modal="true" aria-labelledby="dtitle">
+  <div class="dhead">
+    <button class="close" id="dclose" aria-label="Close panel"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <h2 id="dtitle"></h2>
+    <div class="role" id="drole"></div>
+    <p class="dnote" id="dtnote" hidden></p>
+    <div class="dstatus" id="dstatus" hidden></div>
+    <div class="tabs" id="dtabs"></div>
+  </div>
+  <div class="dbody" id="dbody"></div>
+</div>
+
+<script src="/app.js" defer></script>
+</body>
+</html>

@@ -77,11 +77,11 @@ Say 'Adding a "Job search" icon to your desktop'
 $desktop = [Environment]::GetFolderPath('Desktop')
 $shell = New-Object -ComObject WScript.Shell
 $link = $shell.CreateShortcut((Join-Path $desktop 'Job search.lnk'))
-$link.TargetPath = Join-Path $root 'job-dashboard\start-dashboard.cmd'
+$link.TargetPath = Join-Path $root 'job-dashboard\scripts\start-dashboard.cmd'
 $link.WorkingDirectory = $root
 $link.Description = 'Open the career-ops job dashboard'
 $link.Save()
 Write-Host 'Done. Double-click "Job search" on your desktop to open the dashboard.'
 
 Say 'All set.'
-if (Ask 'Open the dashboard now?') { Start-Process (Join-Path $root 'job-dashboard\start-dashboard.cmd') -WorkingDirectory $root }
+if (Ask 'Open the dashboard now?') { Start-Process (Join-Path $root 'job-dashboard\scripts\start-dashboard.cmd') -WorkingDirectory $root }

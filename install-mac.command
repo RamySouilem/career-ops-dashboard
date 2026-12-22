@@ -55,10 +55,10 @@ fi
 say 'Adding a "Job search" icon to your desktop'
 cat > "$HOME/Desktop/Job search.command" <<EOF
 #!/bin/sh
-exec "$ROOT/job-dashboard/start-dashboard.command"
+exec "$ROOT/job-dashboard/scripts/start-dashboard.command"
 EOF
-chmod +x "$HOME/Desktop/Job search.command" "$ROOT/job-dashboard/start-dashboard.command"
+chmod +x "$HOME/Desktop/Job search.command" "$ROOT/job-dashboard/scripts/start-dashboard.command"
 echo 'Done. Double-click "Job search" on your desktop to open the dashboard.'
 
 say "All set."
-if ask "Open the dashboard now?"; then exec "$ROOT/job-dashboard/start-dashboard.command"; fi
+if ask "Open the dashboard now?"; then exec "$ROOT/job-dashboard/scripts/start-dashboard.command"; fi

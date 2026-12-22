@@ -2,12 +2,6 @@
 
 <p align="center">The open-source AI job search agent.</p>
 
-> **This is a personal fork of [career-ops](https://github.com/career-ops-hq/career-ops).** It is not an official career-ops release. It adds one thing: a local [job dashboard](job-dashboard/README.md) for following your search in the browser. Try it with sample data with `npm run jobs:demo`, or start it on your own data with `npm run jobs:dashboard`. The browser opens on its own. Everything else is upstream career-ops.
->
-> ![The job dashboard with demo data](job-dashboard/screenshots/dashboard.png)
->
-> It shows what needs you today, opens each job's evaluation, CV and cover letter, and lets you change a status, find a referral on LinkedIn for top-rated jobs, archive applications that went quiet and switch job boards on or off. A fresh install gets a setup checklist, and a short tour on first visit. Replies from Gmail can show up there too: see [Link your email](job-dashboard/README.md#link-your-email-optional). The [dashboard README](job-dashboard/README.md) covers every feature.
-
 <p align="center">
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
