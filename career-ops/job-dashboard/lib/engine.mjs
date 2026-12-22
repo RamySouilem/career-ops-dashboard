@@ -174,7 +174,10 @@ export function runScan() {
 
 // The engine's errors, in words a non-technical person can act on
 function plainError(msg) {
-  const m = String(msg || 'The AI run failed.');
+  // Warnings come before the error and use up the little text career-ops' web app passes on
+  const m = String(msg || 'The AI run failed.').split(/\r?\n/).filter((l) => !l.startsWith('⚠')).join('\n').trim() || 'The AI run failed.';
+  // The web app cuts the PDF step's message short, so the reason itself rarely arrives
+  if (/fact check failed/i.test(m) || /PDF generation failed/i.test(m)) return 'The tailored CV was written, but career-ops stopped before making the PDF. Usually that is its fact check: the new CV said something it could not match to your cv.md, so nothing was saved. Try again: each run writes the CV fresh.';
   if (/authenticat|oauth|log ?in|sign ?in|api key/i.test(m)) return 'Your AI tool is not signed in. Open Claude Code (or your AI tool) once, sign in, then try again.';
   if (/rate limit|usage limit|quota|overloaded/i.test(m)) return 'Your AI account has hit its usage limit for now. Try again later.';
   return m;
