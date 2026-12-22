@@ -7,6 +7,10 @@ import { spawn } from 'node:child_process';
 import { readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { CODE, ROOT, PORT, last } from './context.mjs';
+import { keepCvHtml, factCheck, findings, withRunNote, clearRunNote, repairAndRender, cvOutcome } from './cv-fix.mjs';
+
+// A CV run the dashboard didn't see to the end (a crash, a restart) may have left its note
+clearRunNote();
 
 const WEB = join(CODE, 'web');
 const ENGINE_PORT = Number(process.env.ENGINE_PORT) || PORT + 1;
@@ -109,6 +113,73 @@ const step = (j, text) => { if (text && j.steps.at(-1) !== text) j.steps.push(te
 const finish = (j, result) => { j.state = 'done'; j.result = result; j.endedAt = Date.now(); step(j, 'Done'); };
 const fail = (j, e) => { j.state = j.abort.signal.aborted ? 'stopped' : 'error'; j.error = j.abort.signal.aborted ? 'Stopped.' : e.message; j.endedAt = Date.now(); };
 
+// One run in career-ops' web app. Resolves to the first error, in plain words, or null.
+async function runOnce(j, kind, input, cli) {
+  const res = await fetch(`${ENGINE}/api/run`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, signal: j.abort.signal,
+    body: JSON.stringify({ kind, input, cliId: cli.id }),
+  });
+  if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b.error || b.message || `The AI engine answered ${res.status}`); }
+  let buf = '', done = null, error = null, wrote = false;
+  j.said = '';
+  const decoder = new TextDecoder();
+  for await (const chunk of res.body) {
+    buf += decoder.decode(chunk, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, nl); buf = buf.slice(nl + 1);
+      let ev; try { ev = JSON.parse(line); } catch { continue; }
+      if (ev.type === 'status') step(j, String(ev.label || '').replace(/…$/, ''));
+      else if (ev.type === 'tool') step(j, TOOL_WORDS[ev.name] || 'Working');
+      else if (ev.type === 'text') {
+        j.said = (j.said + String(ev.text || '')).slice(-600); // the AI's last words, for when a run ends without a result
+        if (!wrote) { wrote = true; step(j, kind === 'pdf' ? 'Writing your tailored CV' : 'Writing the evaluation'); }
+      }
+      else if (ev.type === 'error') error ??= ev.msg; // the first error is the cause; later ones follow from it
+      else if (ev.type === 'done') done = ev;
+    }
+  }
+  return error || done ? error && String(error) : 'The AI run ended without a result.';
+}
+
+// A tailored CV. The AI is told to keep cv.md's wording; if career-ops still won't make the
+// PDF (its fact check, or the page limit), it gets one more try with what to change; and as
+// a last resort the dashboard puts cv.md's own words back itself (see cv-fix.mjs).
+const overflowMessage = (o) => `The CV came out longer than ${o.pages} page${o.pages > 1 ? 's' : ''} (cv.max_pages in your profile) even with the least important bullets left out, so career-ops kept it as a draft: ${o.overflow}. Open it to see what to cut, or raise cv.max_pages in config/profile.yml.`;
+async function runCv(j, num, cli) {
+  const kept = keepCvHtml(num);
+  let since = Date.now();
+  try {
+    let error = await withRunNote('', () => runOnce(j, 'pdf', num, cli));
+    let out = await cvOutcome(num, since, error, kept);
+    if (out.ok) return null;
+    if (!out.retry) return plainError(out.error);
+    step(j, out.why);
+    since = Date.now(); // judge the second try by what it makes, not by the first try's draft
+    error = await withRunNote(out.retry, () => runOnce(j, 'pdf', num, cli));
+    out = await cvOutcome(num, since, error, kept);
+    if (out.ok) return null;
+    // Still stopped, or the second try wrote nothing: take the newest CV the AI did write,
+    // put cv.md's own words back where the check flags it, leave out bullets if it runs
+    // over the page limit, and make the PDF from that
+    const file = kept.file();
+    if (!file) return plainError(out.error || error) + (j.said.trim() ? ` The AI's last words: "${j.said.trim().slice(-200)}"` : '');
+    const check = await factCheck(file);
+    const flagged = findings(check);
+    step(j, flagged.length ? `Putting back your cv.md's own wording in ${flagged.length} line${flagged.length > 1 ? 's' : ''}` : out.overflow ? 'Leaving out the least important bullets so it fits' : 'Making the PDF from the CV the AI wrote');
+    since = Date.now();
+    const fixed = await repairAndRender(num, file, check);
+    if (!fixed.ok) {
+      if (fixed.error) return plainError(fixed.error);
+      return `career-ops' fact check stopped the CV, so no PDF was made. It could not match these to your cv.md: ${fixed.left.slice(0, 4).map((f) => `"${f.cv.slice(0, 90)}"`).join('; ')}. If they are true, add them to cv.md, then try again.`;
+    }
+
+    const last = await cvOutcome(num, since, null, kept);
+    if (last.ok) { j.restored = fixed.changed; j.dropped = fixed.dropped; return null; }
+    return last.overflow ? overflowMessage(last) : plainError(last.error);
+  } finally { kept.stop(); kept.remove(); }
+}
+
 // kind: 'evaluate' (input: a posting URL or its text) or 'pdf' (input: the report number)
 export function runAi(kind, input, title, meta) {
   const j = begin(kind, title, meta);
@@ -120,30 +191,11 @@ export function runAi(kind, input, title, meta) {
       step(j, `Asking ${cli.name}`);
       const reports = () => { try { return readdirSync(join(ROOT, 'reports')).filter((n) => /^\d+-.*\.md$/.test(n)); } catch { return []; } };
       const before = new Set(reports());
-      const res = await fetch(`${ENGINE}/api/run`, {
-        method: 'POST', headers: { 'content-type': 'application/json' }, signal: j.abort.signal,
-        body: JSON.stringify({ kind, input, cliId: cli.id }),
-      });
-      if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b.error || b.message || `The AI engine answered ${res.status}`); }
-      let buf = '', done = null, error = null, wrote = false;
-      const decoder = new TextDecoder();
-      for await (const chunk of res.body) {
-        buf += decoder.decode(chunk, { stream: true });
-        let nl;
-        while ((nl = buf.indexOf('\n')) >= 0) {
-          const line = buf.slice(0, nl); buf = buf.slice(nl + 1);
-          let ev; try { ev = JSON.parse(line); } catch { continue; }
-          if (ev.type === 'status') step(j, String(ev.label || '').replace(/…$/, ''));
-          else if (ev.type === 'tool') step(j, TOOL_WORDS[ev.name] || 'Working');
-          else if (ev.type === 'text' && !wrote) { wrote = true; step(j, kind === 'pdf' ? 'Writing your tailored CV' : 'Writing the evaluation'); }
-          else if (ev.type === 'error') error ??= plainError(ev.msg); // the first error is the cause; later ones follow from it
-          else if (ev.type === 'done') done = ev;
-        }
-      }
-      if (error || !done) throw new Error(error || 'The AI run ended without a result.');
+      const error = kind === 'pdf' ? await runCv(j, input, cli) : await runOnce(j, kind, input, cli).then((e) => e && plainError(e));
+      if (error) throw new Error(error);
       // The engine names no report number, so find the evaluation this run wrote
       const made = reports().filter((n) => !before.has(n)).sort().pop();
-      finish(j, { report: made ? `reports/${made}` : null });
+      finish(j, { report: made ? `reports/${made}` : null, restored: j.restored || 0, dropped: j.dropped || 0 });
     } catch (e) { fail(j, e); }
   })();
   return publicJob();
