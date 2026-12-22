@@ -224,7 +224,9 @@ function state() {
   const found = existsSync(trackerPath);
   return { rows, log: statusLog(trackerPath).map((e) => ({ ...e, to: canonicalStatus(e.to) })), replies: reps,
     updated: found ? statSync(trackerPath).mtimeMs : 0, tracker: found ? null : trackerPath,
-    followups: found ? dueFollowups(trackerPath) : [], states: STATES.map((s) => s.label), email: emailStatus(), demo: DEMO };
+    followups: found ? dueFollowups(trackerPath) : [], states: STATES.map((s) => s.label), email: emailStatus(), demo: DEMO,
+    // The page reloads itself when this changes, so an open tab never runs an old version
+    build: statSync(join(HERE, 'index.html')).mtimeMs };
 }
 
 // Evaluation report → { title, meta: {Score, URL, …}, summary: Machine Summary YAML, body: remaining markdown }

@@ -891,7 +891,13 @@ async function load() {
       loadSetup();
       return;
     }
-    prev = data; data = JSON.parse(text); dataJson = text; diff(); render();
+    const next = JSON.parse(text);
+    // The dashboard was updated: load the new page, unless you're in the middle of something
+    if (data?.build && next.build !== data.build) {
+      if (!preview && !document.querySelector('dialog[open]') && !touring) return location.reload();
+      next.build = data.build; // try again on the next check
+    }
+    prev = data; data = next; dataJson = text; diff(); render();
     $('dot').classList.remove('off');
     $('updated').textContent = `${data.updated ? `Live · tracker changed ${new Date(data.updated).toLocaleString()}` : 'Live · no tracker yet'} · ${emailLine(data.email)}`;
     loadSetup(!prev || prev.rows.length !== data.rows.length);
