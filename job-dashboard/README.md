@@ -2,7 +2,7 @@
 
 A small local web page for following your career-ops job search: every job with its rating, the tailored CV, cover letter and evaluation for each one, live status changes as applications go out, and email replies.
 
-It is read-only. It reads the files career-ops already writes and never changes them. It has no dependencies beyond what career-ops already installs.
+It reads the files career-ops already writes. The one thing it changes is a job's status when you change it on the page, and that goes through career-ops' own `set-status.mjs`, the same locked and logged write path every career-ops mode uses. It has no dependencies beyond what career-ops already installs.
 
 ![Dashboard with stage counts, the job list and email reply badges](screenshots/dashboard.png)
 
@@ -29,8 +29,12 @@ A fresh install with no jobs yet shows an empty dashboard with a hint. Jobs appe
 ## What it shows
 
 - **Jobs:** every row of `data/applications.md`, sorted by stage and rating. Statuses are read the way career-ops reads them, so `applied`, `**Applied**` and translated statuses such as `Aplicado` or `Postulé` all count as Applied. Skipped and discarded jobs are hidden until you tick "Show skipped". Search covers company, role and notes. Click a row to see its notes.
+- **Today:** what needs you now, in three columns. *Answer* lists jobs with an email that needs a reply (an interview invite, an offer or a request). *Follow up* lists applications whose follow-up is due by career-ops' own cadence rules (`followup-cadence.mjs`, set in `config/profile.yml`). *Apply* lists evaluated jobs whose CV and cover letter are ready, best score first. Click a job to open it.
 - **Stage counts:** ready to apply, applied, replied, interviews, offers, rejected. Click one to filter the list.
 - **Documents:** for each job, its evaluation report, CV, cover letter and prep notes open in a side panel. PDFs show inline, and the evaluation is rendered as a summary (score, verdict, strengths, gaps, requirement match) followed by the full report. The folder icon opens the job's folder in your file manager, and the arrow icon opens the original posting.
+- **Change a status:** open a job and pick its new status in the side panel, with an optional note. The change runs `set-status.mjs --source web`, which also writes `data/status-log.tsv`. It refuses if the tracker changed since you opened the job. The pop-up has an Undo button for a few seconds.
+- **Shortcuts and memory:** press `/` to jump to search. Your stage filter, sort order, search and "Show skipped" setting survive a reload.
+- **Notifications:** the bell button turns on desktop notifications for interview invites and offers (they come from the email check). This browser asks for permission once.
 - **Live activity:** the page checks every 5 seconds. Status changes from `set-status.mjs` (read from `data/status-log.tsv`) and any change seen while the page is open show up in the feed and as a pop-up.
 - **Settings:** the Settings button shows what steers your results, read from your own files: the job boards, search queries and companies that scans use, the title and location filters (`portals.yml`), your target roles, location and salary terms (`config/profile.yml`), the skills section of `cv.md`, and your scoring rules (`modes/_profile.md`, `modes/_custom.md`). Each tab says how that setting changes results, with a button that shows the file in your file manager. Nothing there is edited from the page; contact details and saved form answers are never shown.
 - **Email replies:** entries in `data/reply-candidates.json`, labelled as interview invite, rejection, offer, needs your action or receipt confirmation, with a link to the email. A job with a reply gets a badge, and the stage counts move with it. Replies without a `tracker_num` (for example from `paste-reply.mjs`) are matched to a job by the sender's domain, but only when exactly one company fits and the sender isn't a mail provider or an applicant tracking system.
@@ -99,4 +103,5 @@ The page is styled like a newspaper's listings page: newsprint and ink, serif he
 - It answers only requests addressed to `localhost` or `127.0.0.1`, so other websites can't read your job data, even through DNS rebinding.
 - The server only serves files under `output/`, `reports/` and `jds/`, and refuses paths that leave them. HTML files are shown sandboxed, with scripts off.
 - Opening a folder is a POST that only works from the dashboard's own page, and only for files under `output/`.
+- A status change is a JSON POST that only works from the dashboard's own page. It accepts only career-ops' canonical states, and the change itself is made by `set-status.mjs`.
 - Links from emails and reports open only if they are `http(s)`; Gmail links only if they point at `mail.google.com`.

@@ -69,7 +69,38 @@
   .tile span { color: var(--muted); font-size: 12px; letter-spacing: .03em; }
 
   #toast { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 20; }
-  #toast div { background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: var(--radius); box-shadow: 0 8px 24px #0003; font-size: 13px; animation: toast-in .25s var(--ease); }
+  #toast div { display: flex; align-items: center; gap: 14px; background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: var(--radius); box-shadow: 0 8px 24px #0003; font-size: 13px; animation: toast-in .25s var(--ease); }
+  #toast button { border: 0; background: none; color: inherit; font: 600 13px/1 system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 2px 0; }
+  .hbtn[aria-pressed="true"] { color: var(--accent); }
+  .hbtn:disabled { opacity: .45; cursor: default; }
+  .hbtn:disabled:hover { background: transparent; color: var(--text); }
+
+  /* Today: three short columns of what needs you now */
+  .today { margin: 0 28px 26px; }
+  .thead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+  .thead h2 { font: 600 19px/1.2 var(--serif); margin: 0; }
+  .tquiet { color: var(--muted); font-size: 13px; margin-left: 6px; }
+  .tgroups { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 32px; }
+  .tgroup { border-top: 1px solid var(--rule); padding-top: 8px; min-width: 0; }
+  .tgroup h3 { font: 500 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 4px; }
+  .tgroup ul { list-style: none; margin: 0; padding: 0; }
+  .titem { display: flex; flex-direction: column; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; padding: 7px 0; cursor: pointer; transition: color .12s; }
+  .tgroup li:last-child .titem { border-bottom: 0; }
+  .titem b { font: 600 15px/1.3 var(--serif); }
+  .titem span { color: var(--muted); font-size: 12.5px; }
+  .titem:hover b { color: var(--accent); }
+  .tmore { border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; padding: 6px 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  .tmore:hover { color: var(--accent); text-decoration-color: currentColor; }
+  @media (max-width: 900px) { .tgroups { grid-template-columns: 1fr; gap: 14px; } }
+  @media (max-width: 760px) { .today { margin-left: 14px; margin-right: 14px; } }
+
+  /* Status change in the job panel */
+  .dstatus { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; }
+  .dstatus label { color: var(--muted); }
+  .dstatus select, .dstatus input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 8px; }
+  .dstatus input { flex: 1; min-width: 160px; }
+  .dstatus select:focus-visible, .dstatus input:focus-visible { outline-offset: 0; border-color: var(--accent); }
+  .dstatus .hbtn { padding: 7px 12px; }
   @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 
   main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; padding: 0 28px 48px; align-items: start; }
@@ -251,17 +282,18 @@
 <header>
   <div class="masthead"><h1>Job search</h1><div class="dateline" id="dateline"></div></div>
   <span class="live"><span class="dot" id="dot"></span><span id="updated">Loading…</span></span>
-  <div class="hacts"><button type="button" class="hbtn icon-only" id="themeBtn"></button>
+  <div class="hacts"><button type="button" class="hbtn icon-only" id="bellBtn"></button><button type="button" class="hbtn icon-only" id="themeBtn"></button>
   <button type="button" class="hbtn" id="settingsBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</button></div>
 </header>
 
 <div class="tiles" id="tiles" role="group" aria-label="Filter by stage"></div>
+<div class="today" id="today" aria-label="What needs you today"></div>
 
 <main>
   <section>
     <div class="bar">
       <h2>Jobs <span class="count" id="count"></span></h2>
-      <input type="search" id="q" placeholder="Search company, role or notes" aria-label="Search jobs">
+      <input type="search" id="q" placeholder="Search company, role or notes   /" aria-label="Search jobs" aria-keyshortcuts="/">
       <label class="chk"><input type="checkbox" id="showSkipped"> Show skipped</label>
     </div>
     <table>
@@ -294,6 +326,7 @@
     <button class="close" id="dclose" aria-label="Close panel"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     <h2 id="dtitle"></h2>
     <div class="role" id="drole"></div>
+    <div class="dstatus" id="dstatus" hidden></div>
     <div class="tabs" id="dtabs"></div>
   </div>
   <div class="dbody" id="dbody"></div>
@@ -310,6 +343,8 @@ const ICON = {
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  belloff: '<path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7M10.3 21a1.94 1.94 0 0 0 3.4 0M2 2l20 20"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
 };
@@ -345,11 +380,17 @@ const file = (p) => `/file?p=${encodeURIComponent(p)}`;
 const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : null);
 const byNum = (n) => data.rows.find((r) => r.num === n);
 
-function toast(msg) {
+function toast(msg, action) {
   const el = document.createElement('div');
-  el.textContent = msg;
+  el.append(msg);
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = action[0];
+    b.onclick = () => { el.remove(); action[1](); };
+    el.append(b);
+  }
   $('toast').append(el);
-  setTimeout(() => el.remove(), 6000);
+  setTimeout(() => el.remove(), action ? 10000 : 6000);
 }
 
 function scoreCls(s) { return s >= 4 ? 's-hi' : s >= 3.3 ? 's-mid' : 's-lo'; }
@@ -388,7 +429,7 @@ function renderTiles() {
   }).join('');
   $('tiles').querySelectorAll('.tile b').forEach((el) => countUp(el, el.parentElement.dataset.t));
   $('tiles').querySelectorAll('.tile').forEach((b) => b.onclick = () => {
-    tileFilter = tileFilter === b.dataset.t ? null : b.dataset.t; render();
+    tileFilter = tileFilter === b.dataset.t ? null : b.dataset.t; saveView(); render();
   });
 }
 
@@ -658,6 +699,7 @@ function openSettings() {
   settingsData = null; // re-read the files each time the panel opens
   $('dtitle').textContent = 'Settings that shape your results';
   $('drole').textContent = 'Read from your career-ops files. Nothing here changes them.';
+  $('dstatus').hidden = true;
   lastFocus = document.activeElement;
   document.body.classList.add('preview');
   showSettings();
@@ -684,7 +726,8 @@ function openPreview(num, tab) {
   const r = byNum(num);
   preview = { num, tab: tab || TABS.find(([k]) => r[k])?.[0] || 'report' };
   $('dtitle').textContent = r.company;
-  $('drole').textContent = `${r.role} · ${r.status}${r.notes ? ' · ' + r.notes : ''}`;
+  $('drole').textContent = `${r.role}${r.notes ? ' · ' + r.notes : ''}`;
+  renderStatusForm(r);
   lastFocus = document.activeElement;
   document.body.classList.add('preview');
   showTab();
@@ -734,7 +777,13 @@ function renderDateline() {
   const live = data.rows.filter((r) => !['SKIP', 'Discarded'].includes(r.status)).length;
   $('dateline').textContent = `${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${live} ${live === 1 ? 'listing' : 'listings'}`;
 }
-function render() { renderDateline(); renderTiles(); renderRows(); renderFeed(); renderReplies(); }
+function render() {
+  renderDateline(); renderTiles(); renderToday(); renderRows(); renderFeed(); renderReplies();
+  // Keep an open job panel in step with the tracker
+  const r = preview && !preview.settings && byNum(preview.num);
+  if (r) $('drole').textContent = `${r.role}${r.notes ? ' · ' + r.notes : ''}`;
+  if (r && $('dsel') && document.activeElement !== $('dsel')) { $('dsel').value = r.status; $('dsave').disabled = true; }
+}
 
 function diff() {
   if (!prev) return;
@@ -743,6 +792,7 @@ function diff() {
     if (known.has(m.message_id)) continue;
     const r = m.tracker_num ? byNum(Number(m.tracker_num)) : null;
     toast(`New email${r ? ` from ${r.company}` : ''}: ${SIGNALS[m.signal]?.[0] || m.subject || 'reply'}`);
+    if (m.signal === 'interview_invite' || m.signal === 'offer') notify(r, SIGNALS[m.signal][0]);
   }
   const before = new Map(prev.rows.map((r) => [r.num, r.status]));
   const now = new Date().toISOString();
@@ -751,7 +801,8 @@ function diff() {
     if (old === r.status) continue;
     const e = { date: now, num: r.num, from: old || 'new', to: r.status };
     seen.unshift(e); flash.add(r.num);
-    toast(`${r.company}: ${old ? `${old} → ` : 'added as '}${r.status}`);
+    if (selfChanges.has(r.num)) selfChanges.delete(r.num);
+    else toast(`${r.company}: ${old ? `${old} → ` : 'added as '}${r.status}`);
     setTimeout(() => { flash.delete(r.num); }, 3000);
   }
   localStorage.setItem('seenChanges', JSON.stringify(seen.slice(0, 100)));
@@ -779,10 +830,123 @@ document.querySelectorAll('th[data-k] button').forEach((btn) => btn.onclick = ()
   const th = btn.parentElement;
   const k = th.dataset.k;
   sortDir = sortKey === k ? -sortDir : (k === 'score' || k === 'date' ? -1 : 1);
-  sortKey = k; renderRows();
+  sortKey = k; saveView(); renderRows();
 });
-$('q').oninput = renderRows;
-$('showSkipped').onchange = renderRows;
+$('q').oninput = () => { saveView(); renderRows(); };
+$('showSkipped').onchange = () => { saveView(); renderRows(); };
+// Today: what needs you now. Follow-ups come from career-ops' cadence rules,
+// replies from the email check, and ready jobs from the tracker.
+const OPEN_STAGES = ['Evaluated', 'Speculative', 'Applied', 'Responded'];
+function todayGroups() {
+  const follow = (data.followups || []).map((f) => ({ f, r: byNum(f.num) }))
+    // A job that already got a real reply is in the Answer column instead
+    .filter(({ r }) => r && OPEN_STAGES.includes(stage(r)) && (!r.email || r.email === 'auto_confirmation'))
+    .sort((a, b) => b.f.days - a.f.days)
+    .map(({ f, r }) => ({ r, sub: `Applied ${f.days} ${f.days === 1 ? 'day' : 'days'} ago${f.followups ? ` · ${f.followups} follow-up${f.followups > 1 ? 's' : ''} sent` : ' · no follow-up yet'}` }));
+  const reply = data.rows
+    .filter((r) => (r.email === 'interview_invite' || r.email === 'need_action' || r.email === 'offer') && OPEN_STAGES.includes(r.status))
+    .map((r) => ({ r, sub: SIGNALS[r.email][0] }));
+  const apply = data.rows.filter(TILES[0][2]).sort((a, b) => (b.score || 0) - (a.score || 0))
+    .map((r) => ({ r, sub: `${r.score ? r.score.toFixed(1) + ' · ' : ''}CV and cover letter ready` }));
+  return [['reply', 'Answer', reply], ['follow', 'Follow up', follow], ['apply', 'Apply', apply]];
+}
+function renderToday() {
+  const groups = todayGroups();
+  const total = groups.reduce((n, [, , items]) => n + items.length, 0);
+  $('today').innerHTML = `<div class="thead"><h2>Today</h2><span class="count">${total ? total : ''}</span>${total ? '' : '<span class="tquiet">Nothing needs you right now.</span>'}</div>` +
+    (total ? `<div class="tgroups">${groups.map(([k, title, items]) => `<div class="tgroup">
+      <h3>${title} <span class="count">${items.length}</span></h3>
+      ${items.length ? `<ul>${items.slice(0, 4).map(({ r, sub }) => `<li><button type="button" class="titem" data-n="${r.num}"><b>${esc(r.company)}</b><span>${esc(sub)}</span></button></li>`).join('')}</ul>` : '<p class="empty">Nothing due.</p>'}
+      ${items.length > 4 ? (k === 'apply' ? `<button type="button" class="tmore" data-tile="Ready">See all ${items.length}</button>` : `<p class="empty">${items.length - 4} more</p>`) : ''}
+    </div>`).join('')}</div>` : '');
+  $('today').querySelectorAll('.titem').forEach((b) => b.onclick = () => openPreview(Number(b.dataset.n)));
+  $('today').querySelectorAll('.tmore').forEach((b) => b.onclick = () => { tileFilter = b.dataset.tile; saveView(); render(); $('rows').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+}
+
+// Status changes from the side panel, through career-ops' own set-status.mjs.
+const selfChanges = new Set();
+function renderStatusForm(r) {
+  $('dstatus').hidden = false;
+  $('dstatus').innerHTML = `<label for="dsel">Status</label>
+    <select id="dsel">${(data.states || []).map((s) => `<option${s === r.status ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>
+    <input id="dnote" type="text" maxlength="300" placeholder="Note (optional)" aria-label="Note for this status change">
+    <button type="button" class="hbtn" id="dsave" disabled>Save</button>`;
+  const sel = $('dsel'), save = $('dsave');
+  sel.onchange = () => { save.disabled = sel.value === byNum(r.num).status; };
+  $('dnote').onkeydown = (e) => { if (e.key === 'Enter' && !save.disabled) save.click(); };
+  save.onclick = async () => {
+    const cur = byNum(r.num);
+    save.disabled = true; save.textContent = 'Saving…';
+    const ok = await postStatus({ num: cur.num, status: sel.value, expect: cur.status, note: $('dnote').value }, `${cur.company}: ${cur.status} → ${sel.value}`);
+    save.textContent = 'Save';
+    if (ok) $('dnote').value = ''; else save.disabled = false;
+  };
+}
+async function postStatus(body, doneMsg) {
+  try {
+    selfChanges.add(body.num);
+    const res = await fetch('/api/status', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      selfChanges.delete(body.num);
+      toast(res.status === 503 ? 'The tracker is busy. Try again in a moment.' : `Could not change the status${out.message ? `: ${out.message}` : '.'}`);
+      return false;
+    }
+    toast(doneMsg, body.undo ? null : ['Undo', () => postStatus({ num: body.num, undo: true }, 'Change undone')]);
+    await load();
+    return true;
+  } catch { selfChanges.delete(body.num); toast('Could not reach the dashboard server.'); return false; }
+}
+
+// Remembered view: filter, sort, search and "show skipped" survive a reload.
+function saveView() {
+  localStorage.setItem('view', JSON.stringify({ sortKey, sortDir, tileFilter, q: $('q').value, skipped: $('showSkipped').checked }));
+}
+try {
+  const v = JSON.parse(localStorage.getItem('view') || '{}');
+  if (v.sortKey) { sortKey = v.sortKey; sortDir = v.sortDir || 1; }
+  tileFilter = v.tileFilter || null;
+  $('q').value = v.q || '';
+  $('showSkipped').checked = Boolean(v.skipped);
+} catch { /* first visit */ }
+
+// "/" jumps to search, as on most sites.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || preview) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
+  e.preventDefault(); $('q').focus(); $('q').select();
+});
+
+// Desktop notifications for interview invites and offers (opt-in, this browser only).
+const canNotify = 'Notification' in window;
+function paintBell() {
+  const btn = $('bellBtn');
+  if (!canNotify) { btn.hidden = true; return; }
+  const on = Notification.permission === 'granted' && localStorage.getItem('notify') !== 'off';
+  btn.innerHTML = icon(on ? 'bell' : 'belloff');
+  btn.setAttribute('aria-pressed', String(on));
+  btn.setAttribute('aria-label', on ? 'Turn off notifications for interview invites and offers' : 'Notify me about interview invites and offers');
+  btn.title = on ? 'Notifications on' : 'Notifications off';
+}
+$('bellBtn').onclick = async () => {
+  if (Notification.permission === 'granted') {
+    localStorage.setItem('notify', localStorage.getItem('notify') === 'off' ? 'on' : 'off');
+  } else if (Notification.permission === 'denied') {
+    toast('Notifications are blocked for this page. Allow them in your browser\'s site settings.');
+  } else {
+    const p = await Notification.requestPermission();
+    localStorage.setItem('notify', 'on');
+    if (p !== 'granted') toast('Notifications stay off.');
+  }
+  paintBell();
+};
+function notify(r, label) {
+  if (!canNotify || Notification.permission !== 'granted' || localStorage.getItem('notify') === 'off') return;
+  const n = new Notification(`${label}: ${r ? r.company : 'new email'}`, { body: r ? r.role : '', tag: `job-${r?.num || 'mail'}` });
+  n.onclick = () => { window.focus(); if (r) openPreview(r.num); n.close(); };
+}
+paintBell();
+
 load();
 setInterval(load, 5000);
 </script>

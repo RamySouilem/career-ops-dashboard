@@ -1,16 +1,18 @@
 #!/usr/bin/env node
-// Local, read-only job search dashboard.
+// Local job search dashboard.
 //   node job-dashboard/server.mjs        → http://localhost:4321
-// Reads the tracker, reports and output/ files; never writes anything.
+// Reads the tracker, reports and output/ files. Its one write, a status change you make
+// on the page, goes through career-ops' own set-status.mjs.
 
 import { createServer } from 'node:http';
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
 import { readFileSync, readdirSync, existsSync, statSync, createReadStream } from 'node:fs';
 import { join, resolve, dirname, sep, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getCareerOpsRoot, resolveTrackerPath } from '../path-resolver.mjs';
 import { resolveColumns, parseTrackerRow, parseScore } from '../tracker-parse.mjs';
 import { loadCanonicalStates, resolveCanonicalState, stripStatusDecoration } from '../tracker-utils.mjs';
+import { analyzeFromContent, loadFollowupsEnabled } from '../followup-cadence.mjs';
 import { load as loadYaml } from 'js-yaml';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -61,7 +63,11 @@ function statusLog(trackerPath) {
   return text.split(/\r?\n/).filter(Boolean).map((l) => {
     const [num, date, from, to, source, note] = l.split('\t');
     return { num: Number(num), date, from, to, source, note };
-  }).filter((e) => !Number.isNaN(e.num) && e.date && e.to);
+  }).filter((e) => !Number.isNaN(e.num) && e.date && e.to).reduce((out, e) => {
+    // A "-" line retracts that row's last change (set-status --undo): drop both.
+    if (e.to === '-') { const i = out.findLastIndex((x) => x.num === e.num); if (i >= 0) out.splice(i, 1); return out; }
+    out.push(e); return out;
+  }, []);
 }
 
 function replies() {
@@ -89,6 +95,51 @@ function matchByDomain(from, rows) {
     return labels.some((l) => l === c || (Math.min(l.length, c.length) >= 5 && (l.startsWith(c) || c.startsWith(l))));
   });
   return new Set(hits.map((r) => r.company.toLowerCase())).size === 1 ? hits : null;
+}
+
+// Follow-ups that are due, from career-ops' own cadence rules (followup-cadence.mjs).
+function dueFollowups(trackerPath) {
+  try {
+    const followupsPath = process.env.CAREER_OPS_FOLLOWUPS || join(ROOT, 'data', 'follow-ups.md');
+    const result = analyzeFromContent(read(trackerPath) || '', read(followupsPath) || '', {
+      enabled: loadFollowupsEnabled(),
+      statusLogContent: read(join(dirname(trackerPath), 'status-log.tsv')) || '',
+    });
+    return (result.entries || [])
+      .filter((e) => e.urgency === 'overdue' || e.urgency === 'urgent')
+      .map((e) => ({ num: e.num, urgency: e.urgency, days: e.daysSinceApplication, followups: e.followupCount }));
+  } catch { return []; }
+}
+
+// Status changes go through career-ops' own writer, set-status.mjs: locked, validated,
+// logged to status-log.tsv. The dashboard never edits the tracker itself.
+const SET_STATUS = join(HERE, '..', 'set-status.mjs');
+function setStatus({ num, status, note, expect, undo }) {
+  const args = [SET_STATUS, '--row', String(num)];
+  if (undo) args.push('--undo');
+  else {
+    args.push(status, '--source', 'web', '--detach-jd-archive');
+    if (expect) args.push('--expect-status', expect);
+    if (note) args.push('--note', note);
+  }
+  args.push('--json');
+  return new Promise((done) => {
+    execFile(process.execPath, args, { cwd: join(HERE, '..'), env: { ...process.env, CAREER_OPS_ROOT: ROOT }, timeout: 30000 },
+      (err, stdout, stderr) => {
+        const code = err ? (typeof err.code === 'number' ? err.code : 1) : 0;
+        const message = String(stderr || stdout || err?.message || '').trim().split(/\r?\n/).filter(Boolean).pop() || '';
+        done({ ok: code === 0, code, message });
+      });
+  });
+}
+function readJson(req, limit = 4096) {
+  return new Promise((done, fail) => {
+    let body = '';
+    req.setEncoding('utf8');
+    req.on('data', (c) => { body += c; if (body.length > limit) { fail(new Error('too large')); req.destroy(); } });
+    req.on('end', () => { try { done(JSON.parse(body)); } catch { fail(new Error('bad json')); } });
+    req.on('error', fail);
+  });
 }
 
 function state() {
@@ -130,7 +181,8 @@ function state() {
   for (const r of rows) r.email = latest.get(r.num)?.signal || null;
   const found = existsSync(trackerPath);
   return { rows, log: statusLog(trackerPath).map((e) => ({ ...e, to: canonicalStatus(e.to) })), replies: reps,
-    updated: found ? statSync(trackerPath).mtimeMs : 0, tracker: found ? null : trackerPath };
+    updated: found ? statSync(trackerPath).mtimeMs : 0, tracker: found ? null : trackerPath,
+    followups: found ? dueFollowups(trackerPath) : [], states: STATES.map((s) => s.label) };
 }
 
 // Evaluation report → { title, meta: {Score, URL, …}, summary: Machine Summary YAML, body: remaining markdown }
@@ -208,6 +260,20 @@ createServer((req, res) => {
       if (text == null) { res.writeHead(404); return res.end('Not found'); }
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       return res.end(JSON.stringify(parseReport(text)));
+    }
+    if (url.pathname === '/api/status' && req.method === 'POST') {
+      // Same-origin JSON only, so no other site can change your tracker.
+      const origin = req.headers.origin;
+      if (!origin || !HOSTS.has(origin.replace(/^http:\/\//, '')) || !String(req.headers['content-type']).startsWith('application/json')) { res.writeHead(403); return res.end(); }
+      return readJson(req).then(async (b) => {
+        const labels = STATES.map((s) => s.label);
+        const num = Number(b.num);
+        const note = typeof b.note === 'string' ? b.note.replace(/\s*[\r\n|]+\s*/g, ' ').trim().slice(0, 300) : '';
+        if (!Number.isInteger(num) || num < 1 || (!b.undo && !labels.includes(b.status))) { res.writeHead(400); return res.end(JSON.stringify({ ok: false, message: 'Unknown job or status' })); }
+        const out = await setStatus({ num, status: b.status, note, expect: labels.includes(b.expect) ? b.expect : null, undo: Boolean(b.undo) });
+        res.writeHead(out.ok ? 200 : out.code === 4 ? 503 : 409, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(out));
+      }, () => { res.writeHead(400); res.end(); });
     }
     if (url.pathname === '/api/reveal' && req.method === 'POST') {
       // Opens the file manager with the file selected. Same-origin only, so other sites can't trigger it.
