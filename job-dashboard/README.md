@@ -6,9 +6,9 @@ It is read-only. It reads the files career-ops already writes and never changes 
 
 ![Dashboard with stage counts, the job list and email reply badges](screenshots/dashboard.png)
 
-| Evaluation panel | Light theme | Phone |
-|---|---|---|
-| ![Evaluation rendered as score, strengths, gaps and requirement match](screenshots/evaluation.png) | ![The dashboard in light mode](screenshots/dashboard-light.png) | ![The dashboard as cards on a phone](screenshots/phone.png) |
+| Evaluation panel | Settings | Dark theme | Phone |
+|---|---|---|---|
+| ![Evaluation rendered as score, strengths, gaps and requirement match](screenshots/evaluation.png) | ![Settings panel showing job boards, title filter and search sources](screenshots/settings.png) | ![The dashboard in dark mode](screenshots/dashboard-dark.png) | ![The dashboard as cards on a phone](screenshots/phone.png) |
 
 *Screenshots use made-up demo data.*
 
@@ -32,6 +32,7 @@ A fresh install with no jobs yet shows an empty dashboard with a hint. Jobs appe
 - **Stage counts:** ready to apply, applied, replied, interviews, offers, rejected. Click one to filter the list.
 - **Documents:** for each job, its evaluation report, CV, cover letter and prep notes open in a side panel. PDFs show inline, and the evaluation is rendered as a summary (score, verdict, strengths, gaps, requirement match) followed by the full report. The folder icon opens the job's folder in your file manager, and the arrow icon opens the original posting.
 - **Live activity:** the page checks every 5 seconds. Status changes from `set-status.mjs` (read from `data/status-log.tsv`) and any change seen while the page is open show up in the feed and as a pop-up.
+- **Settings:** the Settings button shows what steers your results, read from your own files: the job boards, search queries and companies that scans use, the title and location filters (`portals.yml`), your target roles, location and salary terms (`config/profile.yml`), the skills section of `cv.md`, and your scoring rules (`modes/_profile.md`, `modes/_custom.md`). Each tab says how that setting changes results, with a button that shows the file in your file manager. Nothing there is edited from the page; contact details and saved form answers are never shown.
 - **Email replies:** entries in `data/reply-candidates.json`, labelled as interview invite, rejection, offer, needs your action or receipt confirmation, with a link to the email. A job with a reply gets a badge, and the stage counts move with it. Replies without a `tracker_num` (for example from `paste-reply.mjs`) are matched to a job by the sender's domain, but only when exactly one company fits and the sender isn't a mail provider or an applicant tracking system.
 
 ## Where it finds documents
@@ -88,6 +89,10 @@ Each run adds entries with these optional fields, which the dashboard uses for t
 ```
 
 `signal` is one of `interview_invite`, `offer`, `rejection`, `need_action`, `responded` or `auto_confirmation`.
+
+## Design
+
+The page is styled like a newspaper's listings page: newsprint and ink, serif headlines, figures in monospace, and one red accent for what is live or selected. It follows your system's light or dark setting. A few motion ideas come from [React Bits](https://reactbits.dev): figures that count up, a cursor spotlight on the stage counts, new activity sliding in, and a paper grain. They are rewritten in plain CSS and JavaScript, so no React Bits code is included, and the dashboard stays free of dependencies. All motion is off when your system asks for reduced motion.
 
 ## Security
 

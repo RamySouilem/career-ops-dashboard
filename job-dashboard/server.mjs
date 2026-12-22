@@ -148,6 +148,39 @@ function parseReport(text) {
   return { title, meta, summary, body };
 }
 
+// The user-layer files that steer scans and scoring, shown read-only on the Settings panel.
+const SETTINGS_FILES = { portals: 'portals.yml', profile: 'config/profile.yml', cv: 'cv.md', rules: 'modes/_profile.md', custom: 'modes/_custom.md' };
+// Contact details and stored form answers stay out of the browser: they don't change results.
+const PROFILE_KEYS = ['target_roles', 'narrative', 'location', 'compensation', 'language', 'languages', 'auto_pdf_score_threshold', 'spend_tier', 'cv'];
+
+function settings() {
+  const yaml = (p) => {
+    const text = read(join(ROOT, p));
+    if (text == null) return null;
+    try { return loadYaml(text) || {}; } catch (err) { return { error: `Could not read ${p}: ${err.message.split('\n')[0]}` }; }
+  };
+  const on = (x) => x?.enabled !== false;
+  const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
+  const portals = yaml(SETTINGS_FILES.portals);
+  const profile = yaml(SETTINGS_FILES.profile);
+  const cv = read(join(ROOT, SETTINGS_FILES.cv));
+  return {
+    files: Object.fromEntries(Object.entries(SETTINGS_FILES).map(([k, p]) => [k, existsSync(join(ROOT, p)) ? p : null])),
+    search: portals && {
+      error: portals.error || null,
+      boards: list(portals.job_boards).map((b) => ({ name: b.name, provider: b.provider, enabled: on(b), notes: b.notes || '' })),
+      queries: list(portals.search_queries).map((q) => ({ name: q.name, query: q.query, enabled: on(q) })),
+      companies: list(portals.tracked_companies).map((c) => ({ name: c.name, enabled: on(c) })),
+      title_filter: portals.title_filter || null,
+      location_filter: portals.location_filter || null,
+    },
+    profile: profile && (profile.error ? { error: profile.error } : Object.fromEntries(PROFILE_KEYS.filter((k) => profile[k] != null).map((k) => [k, profile[k]]))),
+    skills: cv?.match(/^##[^\n]*skill[^\n]*\n([\s\S]*?)(?=^## |$(?![\s\S]))/im)?.[1]?.trim() || null,
+    rules: read(join(ROOT, SETTINGS_FILES.rules)),
+    custom: read(join(ROOT, SETTINGS_FILES.custom)),
+  };
+}
+
 const TYPES = { '.pdf': 'application/pdf', '.md': 'text/plain; charset=utf-8', '.tex': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8' };
 const SERVABLE = ['output', 'reports', 'jds'];
 
@@ -165,6 +198,10 @@ createServer((req, res) => {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       return res.end(JSON.stringify(state()));
     }
+    if (url.pathname === '/api/settings') {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      return res.end(JSON.stringify(settings()));
+    }
     if (url.pathname === '/api/report') {
       const p = resolve(ROOT, url.searchParams.get('p') || '');
       const text = p.startsWith(join(ROOT, 'reports') + sep) ? read(p) : null;
@@ -173,11 +210,12 @@ createServer((req, res) => {
       return res.end(JSON.stringify(parseReport(text)));
     }
     if (url.pathname === '/api/reveal' && req.method === 'POST') {
-      // Opens File Explorer with the file selected. Same-origin only, so other sites can't trigger it.
+      // Opens the file manager with the file selected. Same-origin only, so other sites can't trigger it.
       const origin = req.headers.origin;
       if (!origin || !HOSTS.has(origin.replace(/^http:\/\//, ''))) { res.writeHead(403); return res.end(); }
       const p = resolve(ROOT, url.searchParams.get('p') || '');
-      if (!p.startsWith(join(ROOT, 'output') + sep) || !existsSync(p)) { res.writeHead(404); return res.end('Not found'); }
+      const allowed = p.startsWith(join(ROOT, 'output') + sep) || Object.values(SETTINGS_FILES).some((f) => p === join(ROOT, f));
+      if (!allowed || !existsSync(p)) { res.writeHead(404); return res.end('Not found'); }
       if (process.platform === 'win32') spawn('explorer.exe', [`/select,${p}`], { detached: true, stdio: 'ignore' }).unref();
       else spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', process.platform === 'darwin' ? ['-R', p] : [dirname(p)], { detached: true, stdio: 'ignore' }).unref();
       res.writeHead(204); return res.end();
