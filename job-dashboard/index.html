@@ -295,12 +295,15 @@
   .setlist li:last-child { border-bottom: 0; }
   .setlist .sub { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
   .pill.on { color: var(--good); } .pill.off { color: var(--muted); }
+  .pill.sw { font: inherit; font-size: 12px; background: none; cursor: pointer; min-width: 40px; justify-content: center; transition: border-color .12s, color .12s; }
+  .pill.sw:hover { border-color: currentColor; }
+  .pill.sw:disabled { opacity: .5; cursor: progress; }
 </style>
 </head>
 <body>
 <header>
   <div class="masthead"><h1>Job search</h1><div class="dateline" id="dateline"></div></div>
-  <span class="live"><span class="dot" id="dot"></span><span id="updated">Loadingâ€¦</span></span>
+  <span class="live"><span class="dot" id="dot"></span><span id="updated">Loading…</span></span>
   <div class="hacts"><button type="button" class="hbtn icon-only" id="bellBtn"></button><button type="button" class="hbtn icon-only" id="themeBtn"></button>
   <button type="button" class="hbtn" id="settingsBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</button></div>
 </header>
@@ -323,7 +326,7 @@
         <th data-k="date"><button type="button">Date<span class="arrow"></span></button></th>
         <th><span>Documents</span></th>
       </tr></thead>
-      <tbody id="rows"><tr><td colspan="5" class="empty">Loading jobsâ€¦</td></tr></tbody>
+      <tbody id="rows"><tr><td colspan="5" class="empty">Loading jobs…</td></tr></tbody>
     </table>
   </section>
 
@@ -354,6 +357,7 @@
 <script>
 // Icons: one stroke family (24px grid, 2px stroke)
 const ICON = {
+  people: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   external: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -371,7 +375,7 @@ const ICON = {
 };
 const icon = (n) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 const ORDER = ['Offer', 'Interview', 'Assessment', 'Responded', 'Applied', 'Speculative', 'Evaluated', 'Hired', 'Rejected', 'Discarded', 'SKIP'];
-// Email reply signals (from the Gmail check) â†’ label and the stage they imply
+// Email reply signals (from the Gmail check) → label and the stage they imply
 const SIGNALS = {
   interview_invite: ['Interview invite', 'Interview'],
   offer: ['Offer', 'Offer'],
@@ -398,6 +402,8 @@ let data = null, dataJson = '', prev = null, sortKey = 'status', sortDir = 1, ti
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// LinkedIn people search: the company, limited to your 1st and 2nd degree connections
+const referralUrl = (company) => `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`"${company}"`)}&network=${encodeURIComponent('["F","S"]')}&origin=FACETED_SEARCH`;
 const file = (p) => `/file?p=${encodeURIComponent(p)}`;
 const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : null);
 const byNum = (n) => data.rows.find((r) => r.num === n);
@@ -479,6 +485,7 @@ function renderRows() {
   $('rows').innerHTML = rows.map((r) => {
     const links = TABS.filter(([k]) => r[k]).map(([k, label]) => `<a href="#" data-tab="${k}">${label}</a>`).join('');
     const tools = [
+      r.score >= 4 && `<a class="ibtn" href="${esc(referralUrl(r.company))}" target="_blank" rel="noopener noreferrer" title="Find people at ${esc(r.company)} on LinkedIn to ask for a referral" aria-label="Find people at ${esc(r.company)} on LinkedIn for a referral">${icon('people')}</a>`,
       safeUrl(r.url) && `<a class="ibtn" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" title="Open the job posting" aria-label="Open the ${esc(r.company)} job posting">${icon('external')}</a>`,
       r.cv && `<a class="ibtn" href="#" data-reveal="1" title="Open the folder with this CV and cover letter" aria-label="Open the ${esc(r.company)} application folder">${icon('folder')}</a>`,
     ].filter(Boolean).join('');
@@ -487,17 +494,17 @@ function renderRows() {
       : sig && !sig[1] ? `<div class="sig quiet">${icon('check')}${esc(sig[0])}</div>`
       : `<div class="sig"><span class="pill p-${esc(sig?.[1] || '')}">${icon('mail')}${esc(sig?.[0] || r.email)}</span></div>`;
     const fu = dueFollowup(r);
-    const follow = fu ? `<div class="sig"><span class="pill p-due">${icon('clock')}Follow up Â· applied ${fu.days} days ago</span></div>` : '';
+    const follow = fu ? `<div class="sig"><span class="pill p-due">${icon('clock')}Follow up · applied ${fu.days} days ago</span></div>` : '';
     const dim = ['Rejected', 'SKIP', 'Discarded'].includes(stage(r)) ? 'dim' : '';
     return `<tr class="row ${dim} ${flash.has(r.num) ? 'flash' : ''}" data-n="${r.num}" tabindex="0" aria-expanded="${open.has(r.num)}">
-      <td class="score ${r.score ? scoreCls(r.score) : ''}">${r.score ? r.score.toFixed(1) : 'â€“'}</td>
+      <td class="score ${r.score ? scoreCls(r.score) : ''}">${r.score ? r.score.toFixed(1) : '–'}</td>
       <td class="job"><b>${esc(r.company)}</b><div class="role">${esc(r.role)}</div></td>
       <td class="st"><span class="pill p-${esc(r.status)}">${esc(r.status)}</span>${email}${follow}</td>
       <td class="when">${esc(r.date)}</td>
       <td class="docs"><div class="dl">${links}${tools ? `<span class="tools">${tools}</span>` : ''}</div></td></tr>` +
       (open.has(r.num) ? `<tr class="notes"><td></td><td colspan="4"><b>Notes</b>${esc(r.notes) || 'No notes.'}</td></tr>` : '');
   }).join('') || `<tr><td colspan="5" class="empty">${data.rows.length
-    ? `No jobs match${$('q').value ? ` â€œ${esc($('q').value)}â€` : ' this filter'}.`
+    ? `No jobs match${$('q').value ? ` “${esc($('q').value)}”` : ' this filter'}.`
     : `No jobs yet. Give career-ops a job posting to evaluate and it shows up here.${data.tracker ? ` (Looking for the tracker at <code>${esc(data.tracker)}</code>.)` : ''}`}</td></tr>`;
   const toggle = (tr) => { const n = +tr.dataset.n; open.has(n) ? open.delete(n) : open.add(n); renderRows(); $('rows').querySelector(`tr[data-n="${n}"]`)?.focus(); };
   $('rows').querySelectorAll('tr.row').forEach((tr) => {
@@ -512,11 +519,11 @@ function renderRows() {
   });
 }
 
-// â”€â”€ Preview drawer â”€â”€
+// ── Preview drawer ──
 const TABS = [['report', 'Evaluation'], ['cv', 'CV'], ['cover', 'Cover letter'], ['prep', 'Prep notes']];
 let preview = null; // { num, tab }
 
-// Minimal markdown â†’ HTML. Input is escaped first; only http(s) links are kept.
+// Minimal markdown → HTML. Input is escaped first; only http(s) links are kept.
 function inline(s) {
   return esc(s)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
@@ -547,7 +554,7 @@ function md(text) {
     if (/^\s*([-*]|\d+\.)\s+/.test(l)) {
       const ordered = /^\s*\d+\./.test(l); let items = '';
       while (i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i])) {
-        items += `<li>${inline(lines[i++].replace(/^\s*([-*]|\d+\.)\s+(\[[ x]\]\s*)?/, (m, b, box) => box ? (box.includes('x') ? 'â˜‘ ' : 'â˜ ') : ''))}</li>`;
+        items += `<li>${inline(lines[i++].replace(/^\s*([-*]|\d+\.)\s+(\[[ x]\]\s*)?/, (m, b, box) => box ? (box.includes('x') ? '☑ ' : '☐ ') : ''))}</li>`;
       }
       html += ordered ? `<ol>${items}</ol>` : `<ul>${items}</ul>`; continue;
     }
@@ -585,7 +592,7 @@ function renderReport(rep, r) {
   }).join('');
   return `<div class="doc md">
     <div class="hero">
-      <div class="big ${score ? scoreCls(score) : ''}">${score != null ? Number(score).toFixed(1) : 'â€“'}<small>/5</small></div>
+      <div class="big ${score ? scoreCls(score) : ''}">${score != null ? Number(score).toFixed(1) : '–'}<small>/5</small></div>
       <div>
         ${s.final_decision ? `<div class="decision ${decisionCls(s.final_decision)}">${esc(s.final_decision)}</div>` : ''}
         <div class="facts">${facts}</div>
@@ -615,7 +622,7 @@ async function showTab() {
   const p = r[tab];
   if (!p) { body.innerHTML = '<div class="doc"><p class="empty">Not available for this job.</p></div>'; return; }
   if (p.endsWith('.pdf')) { body.innerHTML = `<iframe src="${file(p)}#view=FitH" title="${esc(tab)}"></iframe>`; return; }
-  body.innerHTML = '<div class="doc"><p class="empty">Loadingâ€¦</p></div>';
+  body.innerHTML = '<div class="doc"><p class="empty">Loading…</p></div>';
   try {
     if (tab === 'report') {
       const res = await fetch(`/api/report?p=${encodeURIComponent(p)}`);
@@ -647,11 +654,28 @@ function yv(v) {
     if (!v.length) return '<span class="empty">None</span>';
     if (v.every((x) => typeof x !== 'object')) return `<div class="facts">${v.map((x) => `<span class="pill">${esc(x)}</span>`).join('')}</div>`;
     return `<ul>${v.map((x) => `<li>${x && typeof x === 'object'
-      ? (x.name ? `<b>${esc(x.name)}</b>${Object.keys(x).length > 1 ? ' Â· ' : ''}` : '') + Object.entries(x).filter(([k]) => !(x.name && k === 'name')).map(([k, val]) => val && typeof val === 'object' ? `${esc(human(k))}: ${yv(val)}` : `<b>${esc(human(k))}:</b> ${esc(val)}`).join(' Â· ')
+      ? (x.name ? `<b>${esc(x.name)}</b>${Object.keys(x).length > 1 ? ' · ' : ''}` : '') + Object.entries(x).filter(([k]) => !(x.name && k === 'name')).map(([k, val]) => val && typeof val === 'object' ? `${esc(human(k))}: ${yv(val)}` : `<b>${esc(human(k))}:</b> ${esc(val)}`).join(' · ')
       : esc(x)}</li>`).join('')}</ul>`;
   }
   if (typeof v === 'object') return `<dl class="kv">${Object.entries(v).map(([k, val]) => `<dt>${esc(human(k))}</dt><dd>${yv(val)}</dd>`).join('')}</dl>`;
   return String(v).includes('\n') ? md(String(v)) : inline(String(v));
+}
+const toggle = (list, i) => `<button type="button" class="pill sw ${i.enabled ? 'on' : 'off'}" role="switch" aria-checked="${i.enabled}" data-list="${list}" data-name="${esc(i.name)}" aria-label="${esc(i.name)}">${i.enabled ? 'On' : 'Off'}</button>`;
+async function flipSource(btn) {
+  const { list, name } = btn.dataset;
+  const enabled = btn.getAttribute('aria-checked') !== 'true';
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/toggle', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ list, name, enabled }) });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(`Could not change ${name}${out.message ? `: ${out.message}` : ''}`); return; }
+    const item = settingsData.search[list].find((x) => x.name === name);
+    if (item) item.enabled = enabled;
+    btn.className = `pill sw ${enabled ? 'on' : 'off'}`; btn.textContent = enabled ? 'On' : 'Off'; btn.setAttribute('aria-checked', String(enabled));
+    const x = settingsData.search, count = (a) => `${a.filter((i) => i.enabled).length}<small> of ${a.length}</small>`;
+    $('srcStats').innerHTML = `<div><b>${count(x.boards)}</b>Job boards on</div><div><b>${count(x.queries)}</b>Search queries on</div><div><b>${count(x.companies)}</b>Companies tracked</div>`;
+    toast(`${name} switched ${enabled ? 'on' : 'off'}. The next scan uses it.`);
+  } catch { toast('Could not reach the dashboard server.'); } finally { btn.disabled = false; }
 }
 const onOff = (on) => `<span class="pill ${on ? 'on' : 'off'}">${on ? 'On' : 'Off'}</span>`;
 const src = (s, keys) => `<div class="src">${keys.map((k) => s.files[k]
@@ -664,19 +688,19 @@ const HOWTO = 'Edit the file, or tell career-ops what to change in plain words. 
 function settingsSearch(s) {
   const x = s.search;
   let out = tip('Scans only look where this says to: the job boards, the web search queries and the company career pages that are switched on. The title filter then decides which listings get through.',
-    'Few results? Switch on more boards or queries for the countries you want, or loosen the title filter. Too much noise? Add words to the negative title filter, or switch sources off.', HOWTO) + src(s, ['portals']);
+    'Few results? Switch on more boards or queries for the countries you want, or loosen the title filter. Too much noise? Add words to the negative title filter, or switch sources off.', 'Click On or Off to switch a source. The change is saved to <code>portals.yml</code> and the next scan uses it.') + src(s, ['portals']);
   if (!x) return out;
   if (x.error) return out + `<p class="empty">${esc(x.error)}</p>`;
   const count = (a) => `${a.filter((i) => i.enabled).length}<small> of ${a.length}</small>`;
-  out += `<div class="stats"><div><b>${count(x.boards)}</b>Job boards on</div><div><b>${count(x.queries)}</b>Search queries on</div><div><b>${count(x.companies)}</b>Companies tracked</div></div>`;
-  const items = (a, sub) => a.length ? `<ul class="setlist">${a.map((i) => `<li>${onOff(i.enabled)}<div><div>${esc(i.name || '(unnamed)')}</div>${sub(i) ? `<div class="sub">${esc(sub(i))}</div>` : ''}</div></li>`).join('')}</ul>` : '<p class="empty">None</p>';
+  out += `<div class="stats" id="srcStats"><div><b>${count(x.boards)}</b>Job boards on</div><div><b>${count(x.queries)}</b>Search queries on</div><div><b>${count(x.companies)}</b>Companies tracked</div></div>`;
+  const items = (a, sub, list) => a.length ? `<ul class="setlist">${a.map((i) => `<li>${toggle(list, i)}<div><div>${esc(i.name || '(unnamed)')}</div>${sub(i) ? `<div class="sub">${esc(sub(i))}</div>` : ''}</div></li>`).join('')}</ul>` : '<p class="empty">None</p>';
   const sec = (title, body, open) => `<details class="sec"${open ? ' open' : ''}><summary><h2>${title}</h2></summary><div>${body}</div></details>`;
   const sorted = (a) => [...a].sort((p, q) => q.enabled - p.enabled);
-  out += sec('Job boards', items(sorted(x.boards), (i) => [i.provider, i.notes].filter(Boolean).join(' Â· ')), true);
+  out += sec('Job boards', items(sorted(x.boards), (i) => [i.provider, i.notes].filter(Boolean).join(' · '), 'boards'), true);
   out += sec('Title filter', x.title_filter ? yv(x.title_filter) : '<p class="empty">No title filter: every title gets through.</p>', true);
   out += sec('Location filter', x.location_filter ? yv(x.location_filter) : '<p class="empty">No location filter.</p>');
-  out += sec('Web search queries', items(sorted(x.queries), (i) => i.query));
-  out += sec('Tracked companies', items(sorted(x.companies), () => ''));
+  out += sec('Web search queries', items(sorted(x.queries), (i) => i.query, 'queries'));
+  out += sec('Tracked companies', items(sorted(x.companies), () => '', 'companies'));
   return out;
 }
 function settingsProfile(s) {
@@ -690,7 +714,7 @@ function settingsSkills(s) {
   return tip('Evaluations check each job requirement against your CV. A skill you have but haven\'t written down counts as a gap and lowers the score.',
     'Add missing skills to your CV, or ask career-ops to run the <code>expand</code> mode, which looks for skills you forgot to list.')
     + src(s, ['cv'])
-    + (s.skills ? `<div class="md">${md(s.skills)}</div>` : s.files.cv ? '<p class="empty">No skills section found in cv.md (a heading with â€œSkillsâ€ in it).</p>' : '');
+    + (s.skills ? `<div class="md">${md(s.skills)}</div>` : s.files.cv ? '<p class="empty">No skills section found in cv.md (a heading with “Skills” in it).</p>' : '');
 }
 function settingsRules(s) {
   return tip('Your salary targets, location policy, deal-breakers and how to frame your experience. Every score changes when this file changes.',
@@ -707,13 +731,14 @@ async function showSettings() {
   const body = $('dbody');
   try {
     if (!settingsData) {
-      body.innerHTML = '<div class="doc"><p class="empty">Loadingâ€¦</p></div>';
+      body.innerHTML = '<div class="doc"><p class="empty">Loading…</p></div>';
       const res = await fetch('/api/settings', { cache: 'no-store' });
       if (!res.ok) throw new Error();
       settingsData = await res.json();
     }
     const s = settingsData;
     body.innerHTML = `<div class="doc md">${{ search: settingsSearch, profile: settingsProfile, skills: settingsSkills, rules: settingsRules, email: settingsEmail }[tab](s)}</div>`;
+    body.querySelectorAll('.sw').forEach((b) => b.onclick = () => flipSource(b));
     body.querySelectorAll('[data-copy-prompt]').forEach((b) => b.onclick = () => copy(s.emailPrompt));
     body.querySelectorAll('[data-reveal]').forEach((a) => a.onclick = (e) => { e.preventDefault(); reveal(a.dataset.reveal, a.dataset.reveal); });
     body.scrollTop = 0;
@@ -723,7 +748,7 @@ function openSettings(tab) {
   preview = { settings: true, tab: typeof tab === 'string' ? tab : 'search' };
   settingsData = null; // re-read the files each time the panel opens
   $('dtitle').textContent = 'Settings that shape your results';
-  $('drole').textContent = 'Read from your career-ops files. Nothing here changes them.';
+  $('drole').textContent = 'Read from your career-ops files. Only the On and Off switches change them.';
   $('dstatus').hidden = true;
   lastFocus = document.activeElement;
   document.body.classList.add('preview');
@@ -751,7 +776,7 @@ function openPreview(num, tab) {
   const r = byNum(num);
   preview = { num, tab: tab || TABS.find(([k]) => r[k])?.[0] || 'report' };
   $('dtitle').textContent = r.company;
-  $('drole').textContent = `${r.role}${r.notes ? ' Â· ' + r.notes : ''}`;
+  $('drole').textContent = `${r.role}${r.notes ? ' · ' + r.notes : ''}`;
   renderStatusForm(r);
   lastFocus = document.activeElement;
   document.body.classList.add('preview');
@@ -777,8 +802,8 @@ function renderFeed() {
     const key = `${e.num}|${e.to}`, fresh = !firstPaint && !feedKeys.has(key);
     feedKeys.add(key);
     const r = byNum(e.num);
-    const name = r ? `${esc(r.company)} â€“ ${esc(r.role)}` : `#${e.num}`;
-    return `<li${fresh ? ' class="new"' : ''}><span class="pill p-${esc(e.to)}">${esc(e.to)}</span> ${name}<div class="when">${esc(e.date.slice(0, 16).replace('T', ' '))}${e.from && e.from !== '-' ? ` Â· was ${esc(e.from)}` : ''}</div></li>`;
+    const name = r ? `${esc(r.company)} – ${esc(r.role)}` : `#${e.num}`;
+    return `<li${fresh ? ' class="new"' : ''}><span class="pill p-${esc(e.to)}">${esc(e.to)}</span> ${name}<div class="when">${esc(e.date.slice(0, 16).replace('T', ' '))}${e.from && e.from !== '-' ? ` · was ${esc(e.from)}` : ''}</div></li>`;
   }).join('') || '<p class="empty">Nothing yet. When an application is sent, it shows up here within a few seconds.</p>';
 }
 
@@ -793,7 +818,7 @@ function renderReplies() {
         const link = gmail(m.gmail_link);
         return `<li>${sig ? `<span class="pill p-${esc(sig[1] || '')}">${esc(sig[0])}</span> ` : ''}<b>${esc(r ? r.company : (m.company || m.from || ''))}</b>
           <div>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer" title="Open in Gmail">${esc(m.subject || '(no subject)')}</a>` : esc(m.subject || '')}</div>
-          <div class="when">${esc(String(m.date || '').slice(0, 16).replace('T', ' '))}${r ? ` Â· ${esc(r.role)}` : ''}</div>${FEEDBACK[m.feedback_request] ? `<div class="when">${FEEDBACK[m.feedback_request]}</div>` : ''}</li>`;
+          <div class="when">${esc(String(m.date || '').slice(0, 16).replace('T', ' '))}${r ? ` · ${esc(r.role)}` : ''}</div>${FEEDBACK[m.feedback_request] ? `<div class="when">${FEEDBACK[m.feedback_request]}</div>` : ''}</li>`;
       }).join('')}</ul>`
     : '<p class="empty">No replies yet. To see answers from companies here, <a href="#" data-email-help>link your email</a>.</p>';
   $('replies').querySelector('[data-email-help]')?.addEventListener('click', (e) => { e.preventDefault(); openSettings('email'); });
@@ -801,13 +826,13 @@ function renderReplies() {
 
 function renderDateline() {
   const live = data.rows.filter((r) => !['SKIP', 'Discarded'].includes(r.status)).length;
-  $('dateline').textContent = `${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} Â· ${live} ${live === 1 ? 'listing' : 'listings'}${data.demo ? ' Â· demo data' : ''}`;
+  $('dateline').textContent = `${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${live} ${live === 1 ? 'listing' : 'listings'}${data.demo ? ' · demo data' : ''}`;
 }
 function render() {
   renderDateline(); renderTiles(); renderRows(); renderFeed(); renderReplies();
   // Keep an open job panel in step with the tracker
   const r = preview && !preview.settings && byNum(preview.num);
-  if (r) $('drole').textContent = `${r.role}${r.notes ? ' Â· ' + r.notes : ''}`;
+  if (r) $('drole').textContent = `${r.role}${r.notes ? ' · ' + r.notes : ''}`;
   if (r && $('dsel') && document.activeElement !== $('dsel')) { $('dsel').value = r.status; $('dsave').disabled = true; }
 }
 
@@ -828,7 +853,7 @@ function diff() {
     const e = { date: now, num: r.num, from: old || 'new', to: r.status };
     seen.unshift(e); flash.add(r.num);
     if (selfChanges.has(r.num)) selfChanges.delete(r.num);
-    else toast(`${r.company}: ${old ? `${old} â†’ ` : 'added as '}${r.status}`);
+    else toast(`${r.company}: ${old ? `${old} → ` : 'added as '}${r.status}`);
     setTimeout(() => { flash.delete(r.num); }, 3000);
   }
   localStorage.setItem('seenChanges', JSON.stringify(seen.slice(0, 100)));
@@ -840,13 +865,13 @@ async function load() {
     const text = await res.text();
     const dot = $('dot'); dot.classList.remove('off', 'tick'); void dot.offsetWidth; dot.classList.add('tick');
     if (text === dataJson) {
-      $('updated').textContent = `Live Â· checked ${new Date().toLocaleTimeString()} Â· ${emailLine(data.email)}`;
+      $('updated').textContent = `Live · checked ${new Date().toLocaleTimeString()} · ${emailLine(data.email)}`;
       loadSetup();
       return;
     }
     prev = data; data = JSON.parse(text); dataJson = text; diff(); render();
     $('dot').classList.remove('off');
-    $('updated').textContent = `${data.updated ? `Live Â· tracker changed ${new Date(data.updated).toLocaleString()}` : 'Live Â· no tracker yet'} Â· ${emailLine(data.email)}`;
+    $('updated').textContent = `${data.updated ? `Live · tracker changed ${new Date(data.updated).toLocaleString()}` : 'Live · no tracker yet'} · ${emailLine(data.email)}`;
     loadSetup(!prev || prev.rows.length !== data.rows.length);
   } catch {
     $('dot').classList.add('off');
@@ -886,8 +911,8 @@ function renderStatusForm(r) {
   $('dnote').onkeydown = (e) => { if (e.key === 'Enter' && !save.disabled) save.click(); };
   save.onclick = async () => {
     const cur = byNum(r.num);
-    save.disabled = true; save.textContent = 'Savingâ€¦';
-    const ok = await postStatus({ num: cur.num, status: sel.value, expect: cur.status, note: $('dnote').value }, `${cur.company}: ${cur.status} â†’ ${sel.value}`);
+    save.disabled = true; save.textContent = 'Saving…';
+    const ok = await postStatus({ num: cur.num, status: sel.value, expect: cur.status, note: $('dnote').value }, `${cur.company}: ${cur.status} → ${sel.value}`);
     save.textContent = 'Save';
     if (ok) $('dnote').value = ''; else save.disabled = false;
   };
@@ -972,7 +997,7 @@ function settingsEmail(s) {
     'Replies then show as badges on each job, fill the Answer column in Today, and move the stage counts.')
     + status
     + `<h2>With the Claude desktop app and Gmail</h2><ol>
-      <li>In Claude, open <b>Settings â†’ Connectors</b> and connect <b>Gmail</b>, with the account you apply from.</li>
+      <li>In Claude, open <b>Settings → Connectors</b> and connect <b>Gmail</b>, with the account you apply from.</li>
       <li>Copy the prompt below. In it, replace <code>&lt;Your name&gt;</code> with the name you sign emails with. Step 6 replies to rejections from roles rated 4.0 or higher to ask for feedback: delete it if you don't want any email sent for you.</li>
       <li>In the desktop app, open the <b>Code</b> tab, then <b>Scheduled</b>, and add a task. Folder: your career-ops folder. Prompt: your edited copy. Schedule: daily at 09:00 and 18:00, or whatever suits you.</li>
       <li>Click <b>Run now</b> once and allow the Gmail tools, so later runs don't stop to ask.</li></ol>`

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Local job search dashboard.
 //   node job-dashboard/server.mjs        → http://localhost:4321
-// Reads the tracker, reports and output/ files. Its one write, a status change you make
-// on the page, goes through career-ops' own set-status.mjs.
+// Reads the tracker, reports and output/ files. It writes only when you ask on the page:
+// a status change (through career-ops' own set-status.mjs) or switching a source on or
+// off in portals.yml.
 
 import { createServer } from 'node:http';
 import { spawn, execFile } from 'node:child_process';
-import { readFileSync, readdirSync, existsSync, statSync, createReadStream } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, statSync, createReadStream, writeFileSync, renameSync } from 'node:fs';
 import { join, resolve, dirname, sep, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getCareerOpsRoot, resolveTrackerPath } from '../path-resolver.mjs';
@@ -275,6 +276,65 @@ function settings() {
   };
 }
 
+// Switch one job board, search query or company on or off in portals.yml. Edits only that
+// entry's `enabled:` line, so comments and layout stay as they were, then re-reads the file
+// and refuses to save unless that one value is all that changed.
+const TOGGLE_LISTS = { boards: 'job_boards', queries: 'search_queries', companies: 'tracked_companies' };
+function togglePortal(listKey, name, enabled) {
+  const key = TOGGLE_LISTS[listKey];
+  const path = join(ROOT, SETTINGS_FILES.portals);
+  const text = read(path);
+  if (!key || text == null) return 'portals.yml was not found';
+  const before = loadYaml(text);
+  const items = Array.isArray(before?.[key]) ? before[key] : [];
+  const hits = items.map((x, i) => [x, i]).filter(([x]) => x && typeof x === 'object' && x.name === name);
+  if (hits.length !== 1) return hits.length ? `more than one entry is named “${name}”` : `no entry named “${name}”`;
+  const index = hits[0][1];
+
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const lines = text.split(/\r?\n/);
+  const start = lines.findIndex((l) => new RegExp(`^${key}:\\s*(#.*)?$`).test(l));
+  if (start < 0) return `portals.yml has no top-level ${key} list`;
+  let end = lines.findIndex((l, i) => i > start && /^[A-Za-z_][\w-]*\s*:/.test(l));
+  if (end < 0) end = lines.length;
+  const dashes = [];
+  let dashIndent = null;
+  for (let i = start + 1; i < end; i++) {
+    const m = lines[i].match(/^(\s*)-(\s+|$)/);
+    if (!m) continue;
+    if (dashIndent === null) dashIndent = m[1].length;
+    if (m[1].length === dashIndent) dashes.push(i);
+  }
+  if (dashes.length !== items.length) return 'portals.yml has a layout the dashboard can\'t edit safely; edit it by hand';
+  const from = dashes[index], to = dashes[index + 1] ?? end;
+  const keyIndent = lines[from].match(/^(\s*-\s+)/)[1].length;
+  const value = enabled ? 'true' : 'false';
+  let done = false;
+  for (let i = from; i < to && !done; i++) {
+    const m = lines[i].match(/^(\s*-\s+|\s*)enabled:(\s*)(true|false|yes|no|on|off)\b(.*)$/i);
+    if (m && m[1].length === keyIndent) { lines[i] = `${m[1]}enabled:${m[2] || ' '}${value}${m[4]}`; done = true; }
+  }
+  if (!done) {
+    // No enabled: line yet: add one right after the entry's first line
+    lines.splice(from + 1, 0, `${' '.repeat(keyIndent)}enabled: ${value}`);
+  }
+  const out = lines.join(eol);
+  let after;
+  try { after = loadYaml(out); } catch { return 'the edit would break portals.yml; nothing was saved'; }
+  const expected = structuredClone(before);
+  expected[key][index].enabled = enabled;
+  const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([p], [q]) => p.localeCompare(q))) : x));
+  if (canon(after) !== canon(expected)) return 'the edit would change more than that entry; nothing was saved';
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, out);
+  renameSync(tmp, path);
+  return null;
+}
+const sameOrigin = (req) => {
+  const origin = req.headers.origin;
+  return Boolean(origin) && HOSTS.has(origin.replace(/^http:\/\//, '')) && String(req.headers['content-type']).startsWith('application/json');
+};
+
 const TYPES = { '.pdf': 'application/pdf', '.md': 'text/plain; charset=utf-8', '.tex': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8' };
 const SERVABLE = ['output', 'reports', 'jds'];
 
@@ -306,10 +366,18 @@ createServer((req, res) => {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       return res.end(JSON.stringify(parseReport(text)));
     }
+    if (url.pathname === '/api/toggle' && req.method === 'POST') {
+      if (!sameOrigin(req)) { res.writeHead(403); return res.end(); }
+      if (DEMO) { res.writeHead(403, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: false, message: 'this is the demo, so settings can\'t be changed' })); }
+      return readJson(req).then((b) => {
+        const error = typeof b.name === 'string' && typeof b.enabled === 'boolean' ? togglePortal(b.list, b.name, b.enabled) : 'bad request';
+        res.writeHead(error ? 409 : 200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(error ? { ok: false, message: error } : { ok: true }));
+      }, () => { res.writeHead(400); res.end(); });
+    }
     if (url.pathname === '/api/status' && req.method === 'POST') {
       // Same-origin JSON only, so no other site can change your tracker.
-      const origin = req.headers.origin;
-      if (!origin || !HOSTS.has(origin.replace(/^http:\/\//, '')) || !String(req.headers['content-type']).startsWith('application/json')) { res.writeHead(403); return res.end(); }
+      if (!sameOrigin(req)) { res.writeHead(403); return res.end(); }
       if (DEMO) { res.writeHead(403, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: false, message: 'this is the demo, so status changes are off' })); }
       return readJson(req).then(async (b) => {
         const labels = STATES.map((s) => s.label);

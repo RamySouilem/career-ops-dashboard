@@ -2,7 +2,7 @@
 
 A small local web page for following your career-ops job search: every job with its rating, the tailored CV, cover letter and evaluation for each one, live status changes as applications go out, and email replies.
 
-It reads the files career-ops already writes. The one thing it changes is a job's status when you change it on the page, and that goes through career-ops' own `set-status.mjs`, the same locked and logged write path every career-ops mode uses. It has no dependencies beyond what career-ops already installs.
+It reads the files career-ops already writes. It changes only two things, and only when you do it on the page: a job's status, through career-ops' own `set-status.mjs` (the same locked and logged write path every career-ops mode uses), and whether a job board, search query or company is switched on in `portals.yml`. It has no dependencies beyond what career-ops already installs.
 
 ![Dashboard with stage counts, the job list and email reply badges](screenshots/dashboard.png)
 
@@ -41,23 +41,24 @@ A fresh install shows a **Get started** checklist: add your CV, say what you're 
 
 ## What it shows
 
-- **Jobs:** every row of `data/applications.md`, sorted by stage and rating. Statuses are read the way career-ops reads them, so `applied`, `**Applied**` and translated statuses such as `Aplicado` or `PostulÃ©` all count as Applied. Skipped and discarded jobs are hidden until you tick "Show skipped". Search covers company, role and notes. Click a row to see its notes.
+- **Jobs:** every row of `data/applications.md`, sorted by stage and rating. Statuses are read the way career-ops reads them, so `applied`, `**Applied**` and translated statuses such as `Aplicado` or `Postulé` all count as Applied. Skipped and discarded jobs are hidden until you tick "Show skipped". Search covers company, role and notes. Click a row to see its notes.
 - **Today:** the first stage count filters the list to jobs that need you now: an email that needs a reply (an interview invite, an offer or a request), an application whose follow-up is due by career-ops' own cadence rules (`followup-cadence.mjs`, set in `config/profile.yml`), or an evaluated job whose CV and cover letter are ready. A due follow-up also shows as a badge on the job.
 - **Stage counts:** ready to apply, applied, replied, interviews, offers, rejected. Click one to filter the list.
 - **Documents:** for each job, its evaluation report, CV, cover letter and prep notes open in a side panel. PDFs show inline, and the evaluation is rendered as a summary (score, verdict, strengths, gaps, requirement match) followed by the full report. The folder icon opens the job's folder in your file manager, and the arrow icon opens the original posting.
+- **Ask for a referral:** jobs rated 4.0 or higher get a people icon that opens a LinkedIn search for the company, limited to your 1st and 2nd degree connections, so you can find someone to refer you.
 - **Change a status:** open a job and pick its new status in the side panel, with an optional note. The change runs `set-status.mjs --source web`, which also writes `data/status-log.tsv`. It refuses if the tracker changed since you opened the job. The pop-up has an Undo button for a few seconds.
 - **Shortcuts and memory:** press `/` to jump to search. Your stage filter, sort order, search and "Show skipped" setting survive a reload.
 - **Notifications:** the bell button turns on desktop notifications for interview invites and offers (they come from the email check). This browser asks for permission once.
 - **Live activity:** the page checks every 5 seconds. Status changes from `set-status.mjs` (read from `data/status-log.tsv`) and any change seen while the page is open show up in the feed and as a pop-up.
-- **Settings:** the Settings button shows what steers your results, read from your own files: the job boards, search queries and companies that scans use, the title and location filters (`portals.yml`), your target roles, location and salary terms (`config/profile.yml`), the skills section of `cv.md`, and your scoring rules (`modes/_profile.md`, `modes/_custom.md`). Each tab says how that setting changes results, with a button that shows the file in your file manager. Nothing there is edited from the page; contact details and saved form answers are never shown.
+- **Settings:** the Settings button shows what steers your results, read from your own files: the job boards, search queries and companies that scans use, the title and location filters (`portals.yml`), your target roles, location and salary terms (`config/profile.yml`), the skills section of `cv.md`, and your scoring rules (`modes/_profile.md`, `modes/_custom.md`). Each tab says how that setting changes results, with a button that shows the file in your file manager. Click On or Off next to a job board, search query or company to switch it; the next scan uses it. Nothing else there is edited from the page, and contact details and saved form answers are never shown.
 - **Email replies:** entries in `data/reply-candidates.json`, labelled as interview invite, rejection, offer, needs your action or receipt confirmation, with a link to the email. A job with a reply gets a badge, and the stage counts move with it. Replies without a `tracker_num` (for example from `paste-reply.mjs`) are matched to a job by the sender's domain, but only when exactly one company fits and the sender isn't a mail provider or an applicant tracking system.
 
 ## Where it finds documents
 
 | Document | Location |
 |---|---|
-| Evaluation | the report linked in the tracker row (`reports/â€¦`) |
-| CV, cover letter, prep notes | `output/applications-*/<company>/cv.pdf`, `cover-letter.pdf`, `notes.md`. The folder is matched to the job by the report number in `notes.md` (for example `reports/282-â€¦`). |
+| Evaluation | the report linked in the tracker row (`reports/…`) |
+| CV, cover letter, prep notes | `output/applications-*/<company>/cv.pdf`, `cover-letter.pdf`, `notes.md`. The folder is matched to the job by the report number in `notes.md` (for example `reports/282-…`). |
 | Older CVs | `output/cv-*-<company>*.pdf` |
 
 It follows the same data root as the rest of career-ops (`CAREER_OPS_ROOT`, `CAREER_OPS_DATA_DIR`, the `.career-ops-data` marker, and `CAREER_OPS_TRACKER`).
@@ -66,11 +67,11 @@ It follows the same data root as the rest of career-ops (`CAREER_OPS_ROOT`, `CAR
 
 The dashboard reads replies from `data/reply-candidates.json`, the same file `reply-watch.mjs` and `paste-reply.mjs` use. The dashboard itself never touches your mailbox: an agent with read access to your email fills that file, and the page picks the changes up within 5 seconds. Pick one of these setups.
 
-The dashboard's **Settings â†’ Email** tab has these steps too, a button to copy the prompt, and the time of the last check.
+The dashboard's **Settings → Email** tab has these steps too, a button to copy the prompt, and the time of the last check.
 
 ### A. Gmail with the Claude desktop app (recommended)
 
-1. In Claude, open **Settings â†’ Connectors** and connect **Gmail**. Sign in with the Google account you apply from.
+1. In Claude, open **Settings → Connectors** and connect **Gmail**. Sign in with the Google account you apply from.
 2. Copy [gmail-check.example.md](gmail-check.example.md) and replace `<Your name>` with the name you sign emails with. Read step 6: it replies to rejections from roles rated 4.0 or higher. Delete that step if you don't want any email sent for you.
 3. In the desktop app, open the **Code** tab, go to **Scheduled**, and create a new task:
    - **Folder:** your career-ops folder
@@ -120,5 +121,6 @@ The page is styled like a newspaper's listings page: newsprint and ink, serif he
 - It answers only requests addressed to `localhost` or `127.0.0.1`, so other websites can't read your job data, even through DNS rebinding.
 - The server only serves files under `output/`, `reports/` and `jds/`, and refuses paths that leave them. HTML files are shown sandboxed, with scripts off.
 - Opening a folder is a POST that only works from the dashboard's own page, and only for files under `output/`.
+- Switching a source on or off edits only that entry's `enabled:` line in `portals.yml`, so your comments and layout stay. The dashboard re-reads the file before saving and refuses if anything else would change.
 - A status change is a JSON POST that only works from the dashboard's own page. It accepts only career-ops' canonical states, and the change itself is made by `set-status.mjs`.
 - Links from emails and reports open only if they are `http(s)`; Gmail links only if they point at `mail.google.com`.
