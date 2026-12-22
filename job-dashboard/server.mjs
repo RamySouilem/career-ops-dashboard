@@ -3,7 +3,8 @@
 //   node job-dashboard/server.mjs        → http://localhost:4321
 // Reads the tracker, reports and output/ files. It writes only when you ask on the page:
 // a status change (through career-ops' own set-status.mjs), archiving quiet applications
-// (close-stale.mjs), or switching a source on or off in portals.yml.
+// (close-stale.mjs), switching a source on or off in portals.yml, saving your search
+// settings, and the buttons in actions.mjs (find jobs, rate a job, tailor a CV, import a CV).
 
 import { createServer } from 'node:http';
 import { spawn, execFile } from 'node:child_process';
@@ -14,6 +15,7 @@ import { getCareerOpsRoot, resolveTrackerPath } from '../path-resolver.mjs';
 import { resolveColumns, parseTrackerRow, parseScore } from '../tracker-parse.mjs';
 import { loadCanonicalStates, resolveCanonicalState, stripStatusDecoration } from '../tracker-utils.mjs';
 import { load as loadYaml } from 'js-yaml';
+import { createActions } from './actions.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // --demo shows made-up sample data, so you can try the dashboard before setting anything up.
@@ -24,6 +26,7 @@ const ROOT = getCareerOpsRoot();
 const { analyzeFromContent, loadFollowupsEnabled } = await import('../followup-cadence.mjs');
 const PORT = Number(process.env.PORT) || 4321;
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
+const actions = createActions({ ROOT, CODE: join(HERE, '..'), PORT });
 const STATES = loadCanonicalStates(join(HERE, '..', 'templates', 'states.yml'));
 // "applied", "**Aplicado**" or "Interview 2026-12-01" all read as the canonical label
 const canonicalStatus = (s) => resolveCanonicalState(stripStatusDecoration(s), STATES) || s;
@@ -169,11 +172,15 @@ async function setup() {
   const missing = new Set(d?.missing || []);
   const unpersonalized = (d?.unpersonalized || []).filter((u) => u && u.path);
   const ready = (p) => (d ? !missing.has(p) : existsSync(join(ROOT, p))) && !unpersonalized.some((u) => u.path === p);
+  // The setup questions fill the target roles, salary and location sections of modes/_profile.md;
+  // the rest of it is advice for later, so it doesn't hold this step open.
+  const rules = await actions.rulesState().catch(() => null);
+  const rolesSet = ready('modes/_profile.md') || Boolean(rules?.find((x) => x.id === 'targetRoles' && x.state === 'filled'));
   const value = {
     demo: DEMO,
     steps: [
       { key: 'cv', done: ready('cv.md') },
-      { key: 'profile', done: ready('config/profile.yml') && ready('modes/_profile.md') },
+      { key: 'profile', done: ready('config/profile.yml') && rolesSet },
       { key: 'boards', done: ready('portals.yml') },
       { key: 'first', done: existsSync(resolveTrackerPath(ROOT)) && state().rows.length > 0 },
       { key: 'email', done: Boolean(emailStatus()) },
@@ -422,6 +429,60 @@ createServer((req, res) => {
         res.writeHead(out.ok ? 200 : out.code === 4 ? 503 : 409, { 'content-type': 'application/json' });
         res.end(JSON.stringify(out));
       }, () => { res.writeHead(400); res.end(); });
+    }
+    // ── Actions: find jobs, rate a job, tailor a CV, import a CV, search settings ──
+    const json = (code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body ?? null)); };
+    const failed = (e) => json(e.code === 409 ? 409 : 500, { ok: false, message: e.message });
+    if (url.pathname === '/api/job') return json(200, actions.job());
+    if (url.pathname === '/api/ai') return actions.aiStatus().then((v) => json(200, v), failed);
+    if (url.pathname === '/api/pipeline') {
+      const fresh = url.searchParams.get('new') === '1' ? actions.job()?.result?.urls || [] : null;
+      return json(200, actions.pipeline({ q: url.searchParams.get('q') || '', offset: Number(url.searchParams.get('offset')) || 0, urls: fresh }));
+    }
+    if (url.pathname === '/api/search' && req.method === 'GET') return actions.rulesState().then((rules) => json(200, { ...actions.searchSettings(), rules }), failed);
+    const ACTIONS = ['/api/ai/install', '/api/job/stop', '/api/find', '/api/rate', '/api/tailor', '/api/search', '/api/cv/import', '/api/cv/save'];
+    if (ACTIONS.includes(url.pathname) && req.method === 'POST') {
+      // Same-origin JSON only: no other website can start a run or change your files.
+      if (!sameOrigin(req)) { res.writeHead(403); return res.end(); }
+      if (DEMO) return json(403, { ok: false, message: 'this is the demo, so these buttons are off. Run the dashboard without --demo to use them.' });
+      return readJson(req, url.pathname === '/api/cv/import' ? 15e6 : 200e3).then(async (b) => {
+        try {
+          if (url.pathname === '/api/ai/install') return json(200, actions.installEngine());
+          if (url.pathname === '/api/job/stop') return json(200, actions.stopJob());
+          if (url.pathname === '/api/find') return json(200, actions.runScan());
+          if (url.pathname === '/api/rate') {
+            const input = typeof b.input === 'string' ? b.input.trim() : '';
+            if (input.length < 12 || input.length > 60000) return json(400, { ok: false, message: 'Paste the job link, or the whole job description.' });
+            if (/^\S+$/.test(input) && !/^https?:\/\//i.test(input)) return json(400, { ok: false, message: 'That link should start with https://' });
+            // Name the job when a scan found it; otherwise the site it's on
+            const isUrl = /^https?:\/\//i.test(input);
+            const found = isUrl && actions.pipeline({ urls: [input] }).items[0];
+            let site = '';
+            try { site = isUrl ? new URL(input).hostname.replace(/^www\./, '') : ''; } catch { /* not a valid link */ }
+            const title = found ? `Rate ${found.company}: ${found.title}`.slice(0, 90) : site ? `Rate a job on ${site}` : 'Rate a pasted job';
+            return json(200, actions.runAi('evaluate', input, title));
+          }
+          if (url.pathname === '/api/tailor') {
+            const row = state().rows.find((r) => r.num === Number(b.num));
+            const reportNum = row?.report?.match(/reports\/(\d+)-/)?.[1];
+            if (!reportNum) return json(400, { ok: false, message: 'This job has no evaluation yet. Rate it first.' });
+            return json(200, actions.runAi('pdf', reportNum, `Make a CV for ${row.company}`, { num: row.num }));
+          }
+          if (url.pathname === '/api/search') { setupCache = null; return json(200, await actions.saveSearch(b)); }
+          if (url.pathname === '/api/cv/import') {
+            const text = typeof b.text === 'string' ? b.text.trim() : '';
+            const file = typeof b.data === 'string' ? Buffer.from(b.data, 'base64') : null;
+            if (!text && !file?.length) return json(400, { ok: false, message: 'Choose your CV file, or paste its text.' });
+            if (file && file.length > 10e6) return json(413, { ok: false, message: 'That file is too large. Choose a CV under 10 MB.' });
+            return json(200, await actions.importCv({ text, file, filename: String(b.filename || 'cv').slice(0, 120), type: String(b.type || '') }));
+          }
+          if (url.pathname === '/api/cv/save') {
+            if (typeof b.markdown !== 'string' || !b.markdown.trim() || !b.base) return json(400, { ok: false, message: 'Nothing to save.' });
+            setupCache = null;
+            return json(200, await actions.saveCv(b.markdown, { hash: String(b.base.hash || ''), exists: Boolean(b.base.exists) }));
+          }
+        } catch (e) { return failed(e); }
+      }, () => json(400, { ok: false, message: 'Bad request' }));
     }
     if (url.pathname === '/api/reveal' && req.method === 'POST') {
       // Opens the file manager with the file selected. Same-origin only, so other sites can't trigger it.

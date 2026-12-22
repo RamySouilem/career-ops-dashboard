@@ -47,6 +47,8 @@
   /* Touch screens get 44px targets */
   @media (pointer: coarse) {
     .hbtn, .ibtn, .tmore, #toast button { min-height: 44px; }
+    .form input[type=text], .form input[type=email], .form input[type=number], .form select { min-height: 44px; }
+    .chip button { width: 44px; height: 44px; }
     .ibtn, .hbtn.icon-only, #helpBtn { min-width: 44px; }
     .dl { row-gap: 6px; }
   }
@@ -68,7 +70,7 @@
   .hbtn:hover { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .hbtn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .hbtn.primary:hover { background: color-mix(in srgb, var(--primary) 82%, var(--on-primary)); }
-  .hacts { display: flex; gap: 8px; }
+  .hacts { display: flex; gap: 8px; flex-wrap: wrap; }
   .hbtn.icon-only { padding: 8px; }
   .hbtn.icon-only .ico { width: 15px; height: 15px; }
   #helpBtn { width: 33px; justify-content: center; font: 600 15px/15px var(--serif); }
@@ -328,6 +330,52 @@
   .pill.sw { font: inherit; font-size: 12px; background: none; cursor: pointer; min-width: 40px; justify-content: center; transition: border-color .12s, color .12s; }
   .pill.sw:hover { border-color: currentColor; }
   .pill.sw:disabled { opacity: .5; cursor: progress; }
+  /* ── Actions: the work card, forms, chips, the jobs-to-rate list, the setup wizard ── */
+  /* The work card sits under the masthead like a running headline: one long task at a time */
+  .work { margin: -6px 28px 18px; padding: 12px 16px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel); display: flex; gap: 10px 18px; align-items: center; flex-wrap: wrap; }
+  .work .wt { font: 600 15px/1.3 var(--serif); }
+  .work .ws { color: var(--muted); font-size: 13px; flex: 1; min-width: 200px; }
+  .work .ws b { color: var(--text); font-weight: 500; }
+  .work.done { border-color: var(--good); } .work.error { border-color: var(--bad); }
+  .work .acts { display: flex; gap: 14px; align-items: center; margin-left: auto; }
+  .spin { width: 10px; height: 10px; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; border-right-color: var(--accent); } }
+  @media (max-width: 760px) { .work { margin-left: 14px; margin-right: 14px; } }
+  .form { display: grid; gap: 14px; margin: 10px 0 4px; }
+  .form .f { display: grid; gap: 5px; }
+  .form .f > label, .form legend { font-weight: 600; font-size: 13.5px; }
+  .form .help { color: var(--muted); font-size: 12.5px; margin: 0; }
+  .form input[type=text], .form input[type=email], .form input[type=number], .form select, .form textarea, .chips {
+    font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 9px; width: 100%; }
+  .form textarea { min-height: 120px; resize: vertical; }
+  .form input:focus-visible, .form select:focus-visible, .form textarea:focus-visible { outline-offset: 0; border-color: var(--accent); }
+  .form .row { display: flex; gap: 10px; flex-wrap: wrap; } .form .row > * { flex: 1; min-width: 120px; }
+  .form fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+  .form .radio { display: flex; gap: 8px; align-items: center; font-size: 13.5px; cursor: pointer; }
+  .form .radio input { accent-color: var(--accent); width: 16px; height: 16px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px; cursor: text; }
+  .chips:focus-within { border-color: var(--accent); }
+  .chip { display: inline-flex; align-items: center; gap: 2px; background: var(--chip); border-radius: 2px; padding: 2px 2px 2px 8px; font-size: 13px; }
+  .chip button { border: 0; background: none; color: var(--muted); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 2px; }
+  .chip button:hover { color: var(--text); background: var(--line); }
+  .chip .ico { width: 12px; height: 12px; }
+  .chips input { border: 0 !important; background: none !important; padding: 4px !important; flex: 1; min-width: 140px; width: auto !important; }
+  .chips input:focus-visible { outline: none; }
+  .formacts { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .formacts .msg { color: var(--muted); font-size: 13px; }
+  .dlg.wide { width: min(680px, calc(100vw - 32px)); }
+  .dlg textarea { width: 100%; }
+  .pool { list-style: none; margin: 8px 0; padding: 0; max-height: 46vh; overflow: auto; }
+  .pool li { display: flex; gap: 12px; align-items: center; border-top: 1px solid var(--line); padding: 9px 0; }
+  .pool li > div { flex: 1; min-width: 0; }
+  .pool .co { font: 600 14px/1.3 var(--serif); }
+  .pool .sub { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+  .pool .hbtn { padding: 6px 12px; }
+  .wsteps { display: flex; gap: 18px; margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+  .wsteps span[aria-current] { color: var(--text); font-weight: 600; border-bottom: 2px solid var(--accent); }
+  .cvprev { max-height: 38vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; background: var(--bg); }
+  .tabs .actions .hbtn { padding: 5px 10px; font-size: 12.5px; }
 </style>
 </head>
 <body>
@@ -335,8 +383,10 @@
   <div class="masthead"><h1>Job search</h1><div class="dateline" id="dateline"></div></div>
   <span class="live"><span class="dot" id="dot"></span><span id="updated">Loading…</span></span>
   <div class="hacts"><button type="button" class="hbtn icon-only" id="helpBtn" aria-label="Show the tour" title="Show the tour (?)">?</button><button type="button" class="hbtn icon-only" id="bellBtn"></button><button type="button" class="hbtn icon-only" id="themeBtn"></button>
+  <button type="button" class="hbtn" id="findBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Find new jobs</button><button type="button" class="hbtn primary" id="rateBtn">Rate a job</button>
   <button type="button" class="hbtn" id="settingsBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</button></div>
 </header>
+<section class="work" id="work" aria-live="polite" aria-label="Running task" hidden></section>
 
 <div class="tiles" id="tiles" role="group" aria-label="Filter by stage"></div>
 <dialog id="archiveDlg" class="dlg" aria-labelledby="archiveT">
@@ -346,6 +396,29 @@
     days move to Discarded, with a “no response” note. They hide with skipped jobs. If one replies later, change its status back.</p>
   <div id="staleList"></div>
   <div class="dlgacts"><button type="button" class="tmore" id="staleCancel">Cancel</button><button type="button" class="hbtn primary" id="staleGo" disabled>Archive</button></div>
+</dialog>
+<dialog id="rateDlg" class="dlg wide" aria-labelledby="rateT">
+  <h2 id="rateT">Rate a job</h2>
+  <p>Paste the link to a job posting, or the whole job description. The AI reads it, scores how well it fits your CV and your search, writes an evaluation, and adds the job to your list. It takes a few minutes, and you can keep using the dashboard meanwhile.</p>
+  <div class="form"><div class="f"><label for="rateIn">Job link or description</label>
+    <textarea id="rateIn" placeholder="https://… or paste the job description"></textarea></div></div>
+  <div id="aiNote"></div>
+  <div class="dlgacts"><button type="button" class="tmore" id="rateCancel">Cancel</button><button type="button" class="hbtn primary" id="rateGo">Rate this job</button></div>
+</dialog>
+<dialog id="findDlg" class="dlg wide" aria-labelledby="findT">
+  <h2 id="findT">Find new jobs</h2>
+  <p>Checking looks at every job board, search and company that's switched on in Settings, and keeps the postings whose titles match your search. Nothing is rated yet: pick the ones worth a closer look.</p>
+  <div class="formacts"><button type="button" class="hbtn primary" id="scanGo">Check job boards now</button><span class="msg" id="scanMsg"></span></div>
+  <div class="bar"><h2 id="poolT">Waiting to be rated <span class="count" id="poolCount"></span></h2>
+    <input type="search" id="poolQ" placeholder="Search company, title or place" aria-label="Search jobs waiting to be rated">
+    <label class="chk"><input type="checkbox" id="poolNew"> Only from the last check</label></div>
+  <ul class="pool" id="poolList"></ul>
+  <div class="dlgacts"><button type="button" class="tmore" id="poolMore" hidden>Show more</button><button type="button" class="hbtn" id="findClose">Close</button></div>
+</dialog>
+<dialog id="wizDlg" class="dlg wide" aria-labelledby="wizT">
+  <h2 id="wizT">Set up your search</h2>
+  <div class="wsteps" id="wizSteps"></div>
+  <div id="wizBody"></div>
 </dialog>
 <section class="today setup" id="setup" aria-label="Set up your search" hidden></section>
 
@@ -647,8 +720,10 @@ async function showTab() {
     `<span class="actions">` +
     (r.cv ? `<a href="#" id="dreveal">${icon('folder')}Open folder</a>` : '') +
     (r[tab] && tab !== 'report' ? `<a href="${file(r[tab])}" target="_blank">${icon('external')}Open in new tab</a>` : '') +
+    (r.report ? `<button type="button" class="hbtn" id="dmake">${r.cv ? 'Make a new CV' : 'Make my CV for this job'}</button>` : '') +
     `</span>`;
   if ($('dreveal')) $('dreveal').onclick = (e) => { e.preventDefault(); reveal(r.cv, r.company); };
+  if ($('dmake')) $('dmake').onclick = () => startJob('/api/tailor', { num: r.num }, 'the CV');
   $('dtabs').querySelectorAll('button').forEach((b) => b.onclick = () => { preview.tab = b.dataset.tab; showTab(); });
   const body = $('dbody');
   const p = r[tab];
@@ -713,14 +788,15 @@ const onOff = (on) => `<span class="pill ${on ? 'on' : 'off'}">${on ? 'On' : 'Of
 const src = (s, keys) => `<div class="src">${keys.map((k) => s.files[k]
   ? `<span>From <code>${esc(s.files[k])}</code></span><a href="#" data-reveal="${esc(s.files[k])}">${icon('folder')}Show in folder</a>`
   : k === 'custom' ? '<span>No <code>modes/_custom.md</code>: house rules are optional.</span>'
-  : `<span>No <code>${esc({ portals: 'portals.yml', profile: 'config/profile.yml', cv: 'cv.md', rules: 'modes/_profile.md', custom: 'modes/_custom.md' }[k])}</code> yet: career-ops creates it during setup.</span>`).join('')}</div>`;
+  : `<span>No <code>${esc({ portals: 'portals.yml', profile: 'config/profile.yml', cv: 'cv.md', rules: 'modes/_profile.md', custom: 'modes/_custom.md' }[k])}</code> yet: the setup questions create it.</span>`).join('')}</div>`;
 const tip = (...lines) => `<div class="tip">${lines.map((l) => `<p>${l}</p>`).join('')}</div>`;
 const HOWTO = 'Edit the file, or tell career-ops what to change in plain words. The next scan or evaluation uses it.';
 
 function settingsSearch(s) {
   const x = s.search;
   let out = tip('Scans only look where this says to: the job boards, the web search queries and the company career pages that are switched on. The title filter then decides which listings get through.',
-    'Few results? Switch on more boards or queries for the countries you want, or loosen the title filter. Too much noise? Add words to the negative title filter, or switch sources off.', 'Click On or Off to switch a source. The change is saved to <code>portals.yml</code> and the next scan uses it.') + src(s, ['portals']);
+    'Few results? Switch on more boards or queries for the countries you want, or add job titles. Too much noise? Add words to the negative title filter, or switch sources off.', 'Your answers below and the On and Off switches are saved to <code>config/profile.yml</code> and <code>portals.yml</code>. The next check uses them.') + src(s, ['portals'])
+    + `<details class="sec" open><summary><h2>What you're looking for</h2></summary><div id="searchBox"><p class="empty">Loading…</p></div></details>`;
   if (!x) return out;
   if (x.error) return out + `<p class="empty">${esc(x.error)}</p>`;
   const count = (a) => `${a.filter((i) => i.enabled).length}<small> of ${a.length}</small>`;
@@ -744,7 +820,7 @@ function settingsProfile(s) {
 }
 function settingsSkills(s) {
   return tip('Evaluations check each job requirement against your CV. A skill you have but haven\'t written down counts as a gap and lowers the score.',
-    'Add missing skills to your CV, or ask career-ops to run the <code>expand</code> mode, which looks for skills you forgot to list.')
+    'Add missing skills to your CV, or ask career-ops to run the <code>expand</code> mode, which looks for skills you forgot to list.', 'Have a newer CV? <button type="button" class="tmore" data-newcv>Upload it</button> and it replaces this one after you check it.')
     + src(s, ['cv'])
     + (s.skills ? `<div class="md">${md(s.skills)}</div>` : s.files.cv ? '<p class="empty">No skills section found in cv.md (a heading with “Skills” in it).</p>' : '');
 }
@@ -771,6 +847,9 @@ async function showSettings() {
     const s = settingsData;
     body.innerHTML = `<div class="doc md">${{ search: settingsSearch, profile: settingsProfile, skills: settingsSkills, rules: settingsRules, email: settingsEmail }[tab](s)}</div>`;
     body.querySelectorAll('.sw').forEach((b) => b.onclick = () => flipSource(b));
+    if ($('searchBox')) api('/api/search').then((x) => { $('searchBox').innerHTML = searchForm(x, 'ss'); bindSearchForm($('searchBox'), 'ss'); })
+      .catch((e) => { $('searchBox').innerHTML = `<p class="empty">Could not read your search: ${esc(e.message)}</p>`; });
+    body.querySelectorAll('[data-newcv]').forEach((b) => b.onclick = () => openWizard(1));
     body.querySelectorAll('[data-copy-prompt]').forEach((b) => b.onclick = () => copy(s.emailPrompt));
     body.querySelectorAll('[data-reveal]').forEach((a) => a.onclick = (e) => { e.preventDefault(); reveal(a.dataset.reveal, a.dataset.reveal); });
     body.scrollTop = 0;
@@ -780,7 +859,7 @@ function openSettings(tab) {
   preview = { settings: true, tab: typeof tab === 'string' ? tab : 'search' };
   settingsData = null; // re-read the files each time the panel opens
   $('dtitle').textContent = 'Settings that shape your results';
-  $('drole').textContent = 'Read from your career-ops files. Only the On and Off switches change them.';
+  $('drole').textContent = 'From your career-ops files. What you\'re looking for and the On and Off switches can be changed here.';
   $('dtnote').hidden = true;
   $('dstatus').hidden = true;
   lastFocus = document.activeElement;
@@ -912,13 +991,14 @@ async function load() {
     const next = JSON.parse(text);
     // The dashboard was updated: load the new page, unless you're in the middle of something
     if (data?.build && next.build !== data.build) {
-      if (!preview && !document.querySelector('dialog[open]') && !touring) return location.reload();
+      if (!preview && !document.querySelector('dialog[open]') && !touring && job?.state !== 'running') return location.reload();
       next.build = data.build; // try again on the next check
     }
     prev = data; data = next; dataJson = text; diff(); render();
     $('dot').classList.remove('off');
     $('updated').textContent = `${data.updated ? `Live · tracker changed ${new Date(data.updated).toLocaleString()}` : 'Live · no tracker yet'} · ${emailLine(data.email)}`;
     loadSetup(!prev || prev.rows.length !== data.rows.length);
+    if (job?.state !== 'running' && !jobTimer) pollJob();
   } catch {
     $('dot').classList.add('off');
     $('updated').textContent = 'Offline: is the dashboard server running?';
@@ -981,11 +1061,11 @@ async function postStatus(body, doneMsg) {
 
 // Getting started: five steps that tick themselves off as career-ops creates each file.
 const SETUP = {
-  cv: ['Add your CV', 'Open your AI coding tool in the career-ops folder and run the command below. It asks for your CV and saves it as <code>cv.md</code>.', '/career-ops'],
-  profile: ['Say what you\'re looking for', 'Target roles, locations, salary and deal-breakers. Setup asks for them, and every score is measured against them.', 'Set up my career-ops profile'],
-  boards: ['Pick where to search', 'The job boards and companies career-ops scans, kept in <code>portals.yml</code>.', 'Set up my job boards in portals.yml'],
-  first: ['Evaluate your first job', 'Paste a job posting link into your AI tool. career-ops scores it and it appears here within seconds.', '/career-ops scan'],
-  email: ['Link your email', 'Optional. Replies from companies then show up on each job.', null],
+  cv: ['Add your CV', 'Upload it as a PDF, Word or text file. The AI turns it into the text every rating and tailored CV uses.', ['Add my CV', () => openWizard(1)]],
+  profile: ['Say what you\'re looking for', 'Job titles, countries, salary and visa. Every rating is measured against them.', ['Answer the questions', () => openWizard(2)]],
+  boards: ['Pick where to search', 'career-ops comes with job boards and companies to check. Switch them on or off.', ['Open job boards', () => openSettings('search')]],
+  first: ['Rate your first job', 'Paste a job link, or check your job boards for new postings and pick one.', ['Rate a job', () => $('rateBtn').click()]],
+  email: ['Link your email', 'Optional. Replies from companies then show up on each job.', ['Show me how', () => openSettings('email')]],
 };
 let setupData = null, setupAt = 0;
 async function loadSetup(force) {
@@ -1005,17 +1085,15 @@ function renderSetup() {
   el.innerHTML = `<div class="thead"><h2>Set up your search</h2><span class="count">${done} of ${steps.length} done</span>
       <button type="button" class="tmore" id="setupHide">Hide</button></div>
     <ol class="steps">${steps.map((s, i) => {
-      const [title, how, cmd] = SETUP[s.key];
+      const [title, how, [label]] = SETUP[s.key];
       return `<li class="${s.done ? 'done' : ''}${s.key === next ? ' next' : ''}">
         <span class="stepn" aria-hidden="true">${s.done ? icon('check') : i + 1}</span>
         <div><b>${title}</b><span class="vh">${s.done ? ' (done)' : ''}</span>
         ${s.done ? '' : `<p>${how}${why[s.key] ? ` <span class="warnline">Still the template: ${esc(why[s.key])}.</span>` : ''}</p>
-        ${cmd ? `<div class="cmd"><code>${esc(cmd)}</code><button type="button" class="hbtn" data-copy="${esc(cmd)}">${icon('copy')}Copy</button></div>`
-          : `<button type="button" class="hbtn" data-email>Show me how</button>`}`}</div></li>`;
+        <button type="button" class="hbtn${s.key === next ? ' primary' : ''}" data-act="${s.key}">${label}</button>`}</div></li>`;
     }).join('')}</ol>`;
   $('setupHide').onclick = () => { localStorage.setItem('setupHidden', '1'); renderSetup(); toast('Setup hidden. Settings has the email steps if you need them.'); maybeTour(); };
-  el.querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => copy(b.dataset.copy));
-  el.querySelectorAll('[data-email]').forEach((b) => b.onclick = () => openSettings('email'));
+  el.querySelectorAll('[data-act]').forEach((b) => b.onclick = () => SETUP[b.dataset.act][2][1]());
 }
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('Copied'); }
@@ -1054,14 +1132,16 @@ function settingsEmail(s) {
 }
 
 // First-visit tour, once (TOUR_VERSION bumps when it gains steps). The ? button replays it.
-const TOUR_VERSION = '2';
+const TOUR_VERSION = '3';
 const TOUR = [
   ['.tile[data-t="Today"]', 'Start here each day', 'Jobs that need you now: replies to answer, follow-ups that are due, and applications ready to send. Click to filter the list.'],
-  ['#rows tr[data-n] td.job', 'Open a job', 'Click a job to read its evaluation, CV and cover letter, and to change its status. A pop-up lets you undo a change.'],
+  ['#rateBtn', 'Rate a job', 'Paste a job link. The AI scores how well it fits you and adds it to this list.'],
+  ['#findBtn', 'Find new jobs', 'Checks your job boards for new postings. You pick the ones worth rating.'],
+  ['#rows tr[data-n] td.job', 'Open a job', 'Click a job to read its evaluation, CV and cover letter, make a CV for it, and change its status. A pop-up lets you undo a change.'],
   ['#rows a[href*="linkedin.com"]', 'Ask for a referral', 'Jobs rated 4.0 or higher get this button: it searches LinkedIn for people you know at the company.'],
   ['#archiveBtn', 'Keep the list clean', 'Archive applications that never got a reply. You see the list before anything changes.'],
   ['#bellBtn', 'Hear about interviews', 'Turn on desktop alerts for interview invites and offers that the email check finds.'],
-  ['#settingsBtn', 'What shapes your results', 'Your job boards, profile, skills and scoring rules. Switch boards on or off, and link your email.'],
+  ['#settingsBtn', 'What shapes your results', 'What you\'re looking for, your job boards, CV and scoring rules. Change them here, and link your email.'],
 ];
 let touring = false;
 function maybeTour() {
@@ -1181,6 +1261,283 @@ function notify(r, label) {
   n.onclick = () => { window.focus(); if (r) openPreview(r.num); n.close(); };
 }
 paintBell();
+
+// ── Buttons that do the work for you: find jobs, rate a job, tailor a CV, set up ──
+// The server runs career-ops' own scanner and career-ops' web app (actions.mjs); the page
+// starts a task, then follows it in the work bar under the masthead.
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out?.message || `the dashboard answered ${res.status}`);
+  return out;
+}
+let job = null, jobTimer = null;
+async function pollJob() {
+  clearTimeout(jobTimer); jobTimer = null;
+  const was = job?.state;
+  try { job = await api('/api/job'); } catch { return; /* offline: the live line says so */ }
+  if (was === 'running' && job?.state !== 'running') { settingsData = null; load(); loadSetup(true); }
+  renderWork();
+  if ($('wizDlg').open && wiz.step === 1) paintWizard();
+  if (job?.state === 'running') jobTimer = setTimeout(pollJob, 1500);
+}
+async function startJob(path, body, what) {
+  try {
+    job = await api(path, body);
+    localStorage.removeItem('workSeen');
+    renderWork(); pollJob();
+    return true;
+  } catch (e) { toast(`Could not start ${what}: ${e.message}`); return false; }
+}
+const took = (j) => { const s = Math.max(0, Math.round(((j.endedAt || Date.now()) - j.startedAt) / 1000)); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`; };
+function renderWork() {
+  const el = $('work');
+  if (!job || (job.state !== 'running' && localStorage.getItem('workSeen') === String(job.id))) { el.hidden = true; return; }
+  el.hidden = false;
+  el.className = `work ${job.state === 'stopped' ? 'error' : job.state}`;
+  const r = job.result || {};
+  let line = '', acts = '';
+  if (job.state === 'running') {
+    line = `<span class="spin" aria-hidden="true"></span><span class="ws"><b>${esc(job.steps.at(-1) || 'Starting')}…</b> ${took(job)}</span>`;
+    acts = '<button type="button" class="tmore" data-w="stop">Stop</button>';
+  } else if (job.state === 'done') {
+    const row = job.kind === 'evaluate' ? data?.rows.find((x) => x.report === r.report) : job.kind === 'pdf' ? data && byNum(job.meta?.num) : null;
+    line = `<span class="ws">${{
+      evaluate: row ? `Rated ${esc(row.score || '')} for <b>${esc(row.company)}</b>.` : 'Rated. It shows in the list in a moment.',
+      pdf: 'Your tailored CV is ready.',
+      scan: `Found <b>${r.added} new ${r.added === 1 ? 'job' : 'jobs'}</b>${r.failed ? `. ${r.failed} ${r.failed === 1 ? 'board' : 'boards'} didn't answer and will be tried again next time` : ''}.`,
+      cv: 'Your CV is read. Check it before it\'s saved.',
+    }[job.kind] || 'Done.'} <span>${took(job)}</span></span>`;
+    acts = (row ? `<button type="button" class="hbtn primary" data-w="open">${job.kind === 'pdf' ? 'Open the CV' : 'Open the evaluation'}</button>` : '')
+      + (job.kind === 'scan' && r.added ? '<button type="button" class="hbtn primary" data-w="pool">See them</button>' : '')
+      + (job.kind === 'cv' && r.markdown ? '<button type="button" class="hbtn primary" data-w="cv">Check it</button>' : '')
+      + '<button type="button" class="tmore" data-w="close">Close</button>';
+    el.dataset.num = row?.num || '';
+  } else {
+    line = `<span class="ws"><b>${job.state === 'stopped' ? 'Stopped.' : 'Didn\'t finish.'}</b> ${esc(job.state === 'stopped' ? '' : job.error || '')}</span>`;
+    acts = '<button type="button" class="tmore" data-w="close">Close</button>';
+  }
+  el.innerHTML = `<span class="wt">${esc(job.title)}</span>${line}<span class="acts">${acts}</span>`;
+  el.querySelectorAll('[data-w]').forEach((b) => b.onclick = async () => {
+    const w = b.dataset.w;
+    if (w === 'stop') { b.disabled = true; try { await api('/api/job/stop', {}); } catch (e) { toast(`Could not stop: ${e.message}`); } pollJob(); return; }
+    if (w === 'open') openPreview(Number(el.dataset.num), job.kind === 'pdf' ? 'cv' : 'report');
+    if (w === 'pool') openFind(true);
+    if (w === 'cv') return openWizard(1);
+    localStorage.setItem('workSeen', String(job.id)); renderWork();
+  });
+}
+
+// The AI part is career-ops' web app. A new install may not have it yet: offer the one-time install.
+async function paintAi(noteId, goId) {
+  const n = $(noteId), go = goId && $(goId);
+  let ai;
+  try { ai = await api('/api/ai'); } catch { n.innerHTML = ''; return; }
+  if (ai.installed) { n.innerHTML = ''; if (go) go.disabled = false; return; }
+  if (go) go.disabled = true;
+  if (ai.install?.state === 'running') {
+    n.innerHTML = `<p><span class="spin" aria-hidden="true"></span> Installing the AI part: ${esc(ai.install.step)}. You can close this and come back.</p>`;
+    if (n.isConnected) setTimeout(() => paintAi(noteId, goId), 3000);
+    return;
+  }
+  n.innerHTML = `<p>The AI part of career-ops isn't installed yet. It's a one-time download of about 400 MB and takes a few minutes.${ai.install?.state === 'error' ? ` <span class="warnline">The last try failed: ${esc(ai.install.error)}</span>` : ''}</p>
+    <p><button type="button" class="hbtn" data-install>Install the AI part</button></p>`;
+  n.querySelector('[data-install]').onclick = async () => {
+    try { await api('/api/ai/install', {}); } catch (e) { toast(`Could not install: ${e.message}`); }
+    paintAi(noteId, goId);
+  };
+}
+
+// Rate a job: a link or a pasted description
+$('rateBtn').onclick = () => { $('rateIn').value = ''; $('rateDlg').showModal(); $('rateIn').focus(); paintAi('aiNote', 'rateGo'); };
+$('rateCancel').onclick = () => $('rateDlg').close();
+$('rateGo').onclick = async () => {
+  const v = $('rateIn').value.trim();
+  if (!v) { toast('Paste a job link or the job description first.'); $('rateIn').focus(); return; }
+  if (await startJob('/api/rate', { input: v }, 'the rating')) $('rateDlg').close();
+};
+
+// Find new jobs: run the scanner, then pick from what it found (data/pipeline.md)
+let poolOffset = 0, poolTimer = null;
+function openFind(fresh) {
+  $('poolNew').checked = Boolean(fresh);
+  if (!$('findDlg').open) $('findDlg').showModal();
+  loadPool();
+}
+async function loadPool(more) {
+  if (!more) { poolOffset = 0; $('poolList').innerHTML = '<li><p class="empty">Loading…</p></li>'; }
+  const q = $('poolQ').value.trim(), fresh = $('poolNew').checked;
+  try {
+    const out = await api(`/api/pipeline?q=${encodeURIComponent(q)}&offset=${poolOffset}${fresh ? '&new=1' : ''}`);
+    const html = out.items.map((i) => `<li><div><div class="co">${esc(i.company || 'Company not given')}</div>
+      <div class="sub">${esc([i.title, i.location, i.posted && `posted ${i.posted}`].filter(Boolean).join(' · '))}</div></div>
+      ${safeUrl(i.url) ? `<a class="tmore" href="${esc(i.url)}" target="_blank" rel="noopener">Posting</a>` : ''}
+      <button type="button" class="hbtn" data-rate="${esc(i.url)}" aria-label="Rate ${esc(i.company)}: ${esc(i.title)}">Rate</button></li>`).join('');
+    if (more) $('poolList').insertAdjacentHTML('beforeend', html);
+    else $('poolList').innerHTML = html || `<li><p class="empty">${q || fresh ? 'Nothing matches.' : 'No jobs waiting. Check the job boards to find some.'}</p></li>`;
+    poolOffset += out.items.length;
+    $('poolCount').textContent = out.total;
+    $('poolMore').hidden = poolOffset >= out.total;
+    $('poolList').querySelectorAll('[data-rate]').forEach((b) => b.onclick = async () => {
+      if (await startJob('/api/rate', { input: b.dataset.rate }, 'the rating')) $('findDlg').close();
+    });
+  } catch (e) { $('poolList').innerHTML = `<li><p class="empty">Could not load the list: ${esc(e.message)}</p></li>`; }
+}
+$('findBtn').onclick = () => openFind(false);
+$('findClose').onclick = () => $('findDlg').close();
+$('poolMore').onclick = () => loadPool(true);
+$('poolNew').onchange = () => loadPool();
+$('poolQ').oninput = () => { clearTimeout(poolTimer); poolTimer = setTimeout(() => loadPool(), 250); };
+$('scanGo').onclick = async () => {
+  if (await startJob('/api/find', {}, 'the check')) {
+    $('findDlg').close();
+    toast('Checking your job boards. It can take a few minutes; the bar at the top shows how it goes.');
+  }
+};
+
+// What you're looking for: one form, used by the setup wizard and by Settings
+const WORK_STYLES = ['Remote only', 'Remote or hybrid', 'Remote, hybrid or on-site', 'On-site or hybrid'];
+const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'CAD', 'AUD', 'INR'];
+const chip = (v) => `<span class="chip" data-v="${esc(v)}">${esc(v)}<button type="button" aria-label="Remove ${esc(v)}">${icon('x')}</button></span>`;
+const chips = (name, items, id, placeholder) => `<div class="chips" data-chips="${name}">${items.map(chip).join('')}<input type="text" id="${id}" placeholder="${esc(placeholder)}" autocomplete="off"></div>`;
+const chipValues = (root, name) => [...root.querySelectorAll(`[data-chips="${name}"] .chip`)].map((c) => c.dataset.v);
+function bindChips(root) {
+  root.querySelectorAll('.chips').forEach((box) => {
+    const input = box.querySelector('input');
+    const add = () => {
+      for (const v of input.value.split(',').map((x) => x.trim()).filter(Boolean)) {
+        if (![...box.querySelectorAll('.chip')].some((c) => c.dataset.v.toLowerCase() === v.toLowerCase())) input.insertAdjacentHTML('beforebegin', chip(v));
+      }
+      input.value = '';
+    };
+    box.onclick = (e) => { const b = e.target.closest('.chip button'); if (b) { b.parentElement.remove(); input.focus(); } else if (e.target === box) input.focus(); };
+    input.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(); } };
+    input.onblur = add;
+  });
+}
+function searchForm(s, p) {
+  const opts = (list, cur, empty) => (empty && !cur ? `<option value="">${empty}</option>` : '') + (cur && !list.includes(cur) ? [cur, ...list] : list).map((x) => `<option${x === cur ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  const radio = (v, label) => `<label class="radio"><input type="radio" name="${p}visa" value="${v}"${s.needsSponsorship === (v === 'yes') && s.needsSponsorship !== null ? ' checked' : ''}> ${label}</label>`;
+  return `<form class="form" id="${p}form" novalidate>
+    <div class="row"><div class="f"><label for="${p}name">Your name</label><input type="text" id="${p}name" value="${esc(s.name)}" autocomplete="name"></div>
+      <div class="f"><label for="${p}email">Email for applications</label><input type="email" id="${p}email" value="${esc(s.email)}" autocomplete="email"></div></div>
+    <div class="f"><label for="${p}loc">Where you live</label><input type="text" id="${p}loc" value="${esc(s.location)}" placeholder="City, Country" autocomplete="address-level2"></div>
+    <div class="f"><label for="${p}roles">Job titles to look for</label>${chips('roles', s.roles, `${p}roles`, 'Type a title, then press Enter')}
+      <p class="help">A posting's title must contain one of these. Shorter finds more: “Data Analyst” also finds “Senior Data Analyst”.</p></div>
+    <div class="f"><label for="${p}places">Where you want to work</label>${chips('places', s.places, `${p}places`, 'A country, a city, or Remote')}
+      <p class="help">Leave it empty to see jobs from anywhere.${s.otherPlaceRules?.length ? ` Your <code>portals.yml</code> also has other place rules (${esc(s.otherPlaceRules.join(', '))}); they stay as they are.` : ''}</p></div>
+    <div class="f"><label for="${p}remote">How you want to work</label><select id="${p}remote">${opts(WORK_STYLES, s.remote, 'Choose one')}</select></div>
+    <div class="f"><label for="${p}min">Yearly salary you're aiming for, before tax</label>
+      <div class="row"><input type="number" id="${p}min" min="0" step="1000" value="${s.compMin ?? ''}" placeholder="Lowest" aria-label="Lowest salary">
+        <input type="number" id="${p}max" min="0" step="1000" value="${s.compMax ?? ''}" placeholder="Highest" aria-label="Highest salary">
+        <select id="${p}cur" aria-label="Currency">${opts(CURRENCIES, s.currency, 'Currency')}</select></div></div>
+    <fieldset><legend>Do you need a visa sponsor to work there?</legend>${radio('yes', 'Yes, I need sponsorship')}${radio('no', 'No')}</fieldset>
+    <div class="f"><label for="${p}auth">Countries where you can already work</label>${chips('auth', s.authorizedIn, `${p}auth`, 'A country, then press Enter')}</div>
+    <div class="formacts"><button type="submit" class="hbtn primary">Save</button><span class="msg" role="status"></span></div>
+  </form>`;
+}
+function bindSearchForm(root, p, onSaved) {
+  bindChips(root);
+  const form = $(`${p}form`), msg = form.querySelector('.msg'), btn = form.querySelector('button[type=submit]');
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const v = (id) => $(`${p}${id}`).value.trim();
+    const roles = chipValues(form, 'roles');
+    if (!roles.length) { msg.textContent = 'Add at least one job title.'; $(`${p}roles`).focus(); return; }
+    const min = Number(v('min')) || null, max = Number(v('max')) || null;
+    if (Boolean(min) !== Boolean(max)) { msg.textContent = 'Give both a lowest and a highest salary, or neither.'; $(`${p}${min ? 'max' : 'min'}`).focus(); return; }
+    const visa = form.querySelector(`input[name="${p}visa"]:checked`)?.value;
+    const body = { name: v('name'), email: v('email'), location: v('loc'), roles, places: chipValues(form, 'places'), remote: v('remote'),
+      compMin: min, compMax: max, currency: v('cur'), authorizedIn: chipValues(form, 'auth'), ...(visa ? { needsSponsorship: visa === 'yes' } : {}) };
+    btn.disabled = true; msg.textContent = 'Saving…';
+    try {
+      const out = await api('/api/search', body);
+      msg.textContent = out.changed ? 'Saved. The next check and every new rating use it.' : 'Nothing to change.';
+      settingsData = null; loadSetup(true);
+      onSaved?.(out);
+    } catch (err) { msg.textContent = `Not saved: ${err.message}`; } finally { btn.disabled = false; }
+  };
+}
+
+// Setup wizard: 1. your CV, 2. what you're looking for, 3. what to do next
+const wiz = { step: 1, done: null, seed: null, rules: [] };
+function openWizard(step) {
+  wiz.step = step;
+  if (!$('wizDlg').open) $('wizDlg').showModal();
+  paintWizard();
+}
+const fileData = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
+function paintWizard() {
+  $('wizSteps').innerHTML = ['Your CV', 'What you\'re looking for', 'Next'].map((t, i) => `<span${wiz.step === i + 1 ? ' aria-current="step"' : ''}>${i + 1}. ${t}</span>`).join('');
+  const b = $('wizBody'), hasCv = Boolean(setupData?.steps.find((s) => s.key === 'cv')?.done);
+  const acts = (...x) => `<div class="dlgacts">${x.join('')}</div>`;
+  const close = '<button type="button" class="tmore" data-z="close">Close</button>';
+  const cvJob = job?.kind === 'cv' ? job : null;
+  if (wiz.step === 1 && cvJob?.state === 'running') {
+    b.innerHTML = `<p><span class="spin" aria-hidden="true"></span> <b>${esc(cvJob.steps.at(-1) || 'Starting')}…</b> This takes a minute or two.</p>`
+      + acts(close, '<button type="button" class="hbtn" data-z="stop">Stop</button>');
+  } else if (wiz.step === 1 && cvJob?.state === 'done' && cvJob.result?.markdown && wiz.done !== cvJob.id) {
+    b.innerHTML = `<p>This is your CV as career-ops will read it. Check the names, dates and numbers: ratings and tailored CVs use only what's written here.</p>
+      <div class="cvprev md">${md(cvJob.result.markdown)}</div>`
+      + acts('<button type="button" class="tmore" data-z="again">Use another file</button>', '<button type="button" class="hbtn primary" data-z="save">Save as my CV</button>');
+  } else if (wiz.step === 1) {
+    const failed = cvJob && cvJob.state !== 'done' && cvJob.state !== 'running' && wiz.done !== cvJob.id;
+    b.innerHTML = `<p>${hasCv ? 'You already have a CV in career-ops. Upload a new one to replace it, or skip this step.'
+      : 'career-ops rates jobs and writes tailored CVs from your CV. Upload it and the AI turns it into the text file career-ops reads. You check it before anything is saved.'}</p>
+      ${failed ? `<p class="warnline">${esc(cvJob.error || 'Reading the CV stopped.')}</p>` : ''}
+      <div class="form"><div class="f"><label for="wizFile">Your CV file</label><input type="file" id="wizFile" accept=".pdf,.docx,.txt,.md,application/pdf">
+        <p class="help">PDF, Word or text. PDF and Word files need Claude Code as your AI tool; with another tool, paste the text instead.</p></div>
+        <div class="f"><label for="wizText">Or paste the text of your CV</label><textarea id="wizText"></textarea></div></div>
+      <div id="aiNote2"></div>`
+      + acts(close, hasCv ? '<button type="button" class="tmore" data-z="skip">Skip</button>' : '', '<button type="button" class="hbtn primary" id="wizRead" data-z="read">Read my CV</button>');
+    paintAi('aiNote2', 'wizRead');
+  } else if (wiz.step === 2) {
+    b.innerHTML = '<p>Answer what you know. You can change all of it later in Settings.</p><div id="wizForm"><p class="empty">Loading…</p></div>'
+      + acts('<button type="button" class="tmore" data-z="back">Back</button>', close);
+    api('/api/search').then((s) => {
+      // A CV just read suggests titles and a place, until you have your own
+      const seed = wiz.seed || {};
+      if (!s.roles.length && Array.isArray(seed.roles)) s.roles = seed.roles.filter((x) => typeof x === 'string').slice(0, 8);
+      if (!s.location && typeof seed.location === 'string' && seed.location !== 'Remote') s.location = seed.location;
+      $('wizForm').innerHTML = searchForm(s, 'wz');
+      bindSearchForm($('wizForm'), 'wz', (out) => { wiz.rules = out.rules || []; wiz.step = 3; paintWizard(); });
+    }).catch((e) => { $('wizForm').innerHTML = `<p class="empty">Could not read your settings: ${esc(e.message)}</p>`; });
+  } else {
+    b.innerHTML = `<p>Your search is set.${wiz.rules.length ? ` Your scoring rules now have your ${esc(wiz.rules.join(', ').toLowerCase())}.` : ''}</p>
+      <p>Next, check your job boards for new postings and pick the ones worth rating, or rate a job you already found.</p>
+      <p class="help">Ratings work as they are. To make them sharper, ask career-ops in your AI tool: “Personalize my _profile.md from my CV”. It fills in how to present your experience.</p>`
+      + acts(close, '<button type="button" class="hbtn" data-z="find">Find new jobs</button>', '<button type="button" class="hbtn primary" data-z="rate">Rate a job</button>');
+  }
+  b.querySelectorAll('[data-z]').forEach((x) => x.onclick = () => wizAct(x.dataset.z, x));
+}
+async function wizAct(z, btn) {
+  if (z === 'close') return $('wizDlg').close();
+  if (z === 'skip') { wiz.step = 2; return paintWizard(); }
+  if (z === 'back') { wiz.step = 1; return paintWizard(); }
+  if (z === 'find') { $('wizDlg').close(); return openFind(false); }
+  if (z === 'rate') { $('wizDlg').close(); return $('rateBtn').click(); }
+  if (z === 'stop') { btn.disabled = true; try { await api('/api/job/stop', {}); } catch (e) { toast(`Could not stop: ${e.message}`); } return pollJob(); }
+  if (z === 'again') { wiz.done = job.id; localStorage.setItem('workSeen', String(job.id)); renderWork(); return paintWizard(); }
+  if (z === 'read') {
+    const f = $('wizFile').files[0], text = $('wizText').value.trim();
+    if (!f && !text) { toast('Choose your CV file, or paste its text.'); return $('wizFile').focus(); }
+    if (f && f.size > 10e6) return toast('That file is too large. Choose a CV under 10 MB.');
+    btn.disabled = true;
+    let body;
+    try { body = f ? { data: await fileData(f), filename: f.name, type: f.type } : { text }; } catch { btn.disabled = false; return toast('Could not read that file.'); }
+    if (await startJob('/api/cv/import', body, 'reading your CV')) paintWizard(); else btn.disabled = false;
+  }
+  if (z === 'save') {
+    btn.disabled = true; btn.textContent = 'Saving…';
+    try {
+      await api('/api/cv/save', { markdown: job.result.markdown, base: job.result.base });
+      wiz.done = job.id; wiz.seed = job.result.seed; localStorage.setItem('workSeen', String(job.id)); renderWork();
+      toast('Saved your CV.'); loadSetup(true); settingsData = null;
+      wiz.step = 2; paintWizard();
+    } catch (e) { btn.disabled = false; btn.textContent = 'Save as my CV'; toast(`Not saved: ${e.message}`); }
+  }
+}
+pollJob();
 
 load();
 setInterval(load, 5000);

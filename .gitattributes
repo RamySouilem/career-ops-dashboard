@@ -10,6 +10,9 @@
 * text=auto eol=lf
 
 # Source and config
+# Windows scripts keep CRLF: cmd.exe can misread LF-only batch files
+*.cmd   text eol=crlf
+*.ps1   text eol=crlf
 *.mjs   text eol=lf
 *.js    text eol=lf
 *.ts    text eol=lf
