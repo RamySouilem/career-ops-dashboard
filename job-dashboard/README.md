@@ -1,4 +1,4 @@
-# Job dashboard
+﻿# Job dashboard
 
 A small local web page for following your career-ops job search: every job with its rating, the tailored CV, cover letter and evaluation for each one, live status changes as applications go out, and email replies.
 
@@ -37,12 +37,12 @@ Your browser opens http://localhost:4321 on its own. Add `--no-open` (`npm run j
 
 To use another port, set `PORT` (`PORT=4322 npm run jobs:dashboard` on macOS and Linux, `$env:PORT=4322; npm run jobs:dashboard` in PowerShell). It listens on 127.0.0.1 only. It works on Windows, macOS and Linux with the Node.js version career-ops needs.
 
-A fresh install shows a **Get started** checklist: add your CV, say what you're looking for, pick where to search, evaluate your first job, and link your email. Each step ticks itself off once career-ops creates the file, using career-ops' own setup check (`doctor.mjs`), and each has the command to copy into your AI tool. Once there are jobs, a three-step tour points out Today, Settings and the job panel, once.
+A fresh install shows a **Get started** checklist: add your CV, say what you're looking for, pick where to search, evaluate your first job, and link your email. Each step ticks itself off once career-ops creates the file, using career-ops' own setup check (`doctor.mjs`), and each has the command to copy into your AI tool. Once there are jobs, a three-step tour points out the Today filter, Settings and the job panel, once.
 
 ## What it shows
 
-- **Jobs:** every row of `data/applications.md`, sorted by stage and rating. Statuses are read the way career-ops reads them, so `applied`, `**Applied**` and translated statuses such as `Aplicado` or `Postulé` all count as Applied. Skipped and discarded jobs are hidden until you tick "Show skipped". Search covers company, role and notes. Click a row to see its notes.
-- **Today:** what needs you now, in three columns. *Answer* lists jobs with an email that needs a reply (an interview invite, an offer or a request). *Follow up* lists applications whose follow-up is due by career-ops' own cadence rules (`followup-cadence.mjs`, set in `config/profile.yml`). *Apply* lists evaluated jobs whose CV and cover letter are ready, best score first. Click a job to open it.
+- **Jobs:** every row of `data/applications.md`, sorted by stage and rating. Statuses are read the way career-ops reads them, so `applied`, `**Applied**` and translated statuses such as `Aplicado` or `PostulÃ©` all count as Applied. Skipped and discarded jobs are hidden until you tick "Show skipped". Search covers company, role and notes. Click a row to see its notes.
+- **Today:** the first stage count filters the list to jobs that need you now: an email that needs a reply (an interview invite, an offer or a request), an application whose follow-up is due by career-ops' own cadence rules (`followup-cadence.mjs`, set in `config/profile.yml`), or an evaluated job whose CV and cover letter are ready. A due follow-up also shows as a badge on the job.
 - **Stage counts:** ready to apply, applied, replied, interviews, offers, rejected. Click one to filter the list.
 - **Documents:** for each job, its evaluation report, CV, cover letter and prep notes open in a side panel. PDFs show inline, and the evaluation is rendered as a summary (score, verdict, strengths, gaps, requirement match) followed by the full report. The folder icon opens the job's folder in your file manager, and the arrow icon opens the original posting.
 - **Change a status:** open a job and pick its new status in the side panel, with an optional note. The change runs `set-status.mjs --source web`, which also writes `data/status-log.tsv`. It refuses if the tracker changed since you opened the job. The pop-up has an Undo button for a few seconds.
@@ -56,8 +56,8 @@ A fresh install shows a **Get started** checklist: add your CV, say what you're 
 
 | Document | Location |
 |---|---|
-| Evaluation | the report linked in the tracker row (`reports/…`) |
-| CV, cover letter, prep notes | `output/applications-*/<company>/cv.pdf`, `cover-letter.pdf`, `notes.md`. The folder is matched to the job by the report number in `notes.md` (for example `reports/282-…`). |
+| Evaluation | the report linked in the tracker row (`reports/â€¦`) |
+| CV, cover letter, prep notes | `output/applications-*/<company>/cv.pdf`, `cover-letter.pdf`, `notes.md`. The folder is matched to the job by the report number in `notes.md` (for example `reports/282-â€¦`). |
 | Older CVs | `output/cv-*-<company>*.pdf` |
 
 It follows the same data root as the rest of career-ops (`CAREER_OPS_ROOT`, `CAREER_OPS_DATA_DIR`, the `.career-ops-data` marker, and `CAREER_OPS_TRACKER`).
@@ -66,11 +66,11 @@ It follows the same data root as the rest of career-ops (`CAREER_OPS_ROOT`, `CAR
 
 The dashboard reads replies from `data/reply-candidates.json`, the same file `reply-watch.mjs` and `paste-reply.mjs` use. The dashboard itself never touches your mailbox: an agent with read access to your email fills that file, and the page picks the changes up within 5 seconds. Pick one of these setups.
 
-The dashboard's **Settings → Email** tab has these steps too, a button to copy the prompt, and the time of the last check.
+The dashboard's **Settings â†’ Email** tab has these steps too, a button to copy the prompt, and the time of the last check.
 
 ### A. Gmail with the Claude desktop app (recommended)
 
-1. In Claude, open **Settings → Connectors** and connect **Gmail**. Sign in with the Google account you apply from.
+1. In Claude, open **Settings â†’ Connectors** and connect **Gmail**. Sign in with the Google account you apply from.
 2. Copy [gmail-check.example.md](gmail-check.example.md) and replace `<Your name>` with the name you sign emails with. Read step 6: it replies to rejections from roles rated 4.0 or higher. Delete that step if you don't want any email sent for you.
 3. In the desktop app, open the **Code** tab, go to **Scheduled**, and create a new task:
    - **Folder:** your career-ops folder

@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -54,7 +54,7 @@
   .hbtn.icon-only .ico { width: 15px; height: 15px; }
 
   /* Pipeline strip: one ruled row of figures; the chosen stage prints in reverse */
-  .tiles { display: grid; grid-template-columns: repeat(6, 1fr); margin: 0 28px 22px; border: 1px solid var(--rule); }
+  .tiles { display: grid; grid-template-columns: repeat(7, 1fr); margin: 0 28px 22px; border: 1px solid var(--rule); }
   .tile { position: relative; background: transparent; border: 0; border-left: 1px solid var(--line); padding: 14px 16px 12px; cursor: pointer; text-align: left; color: inherit; font: inherit;
           transition: background-color .15s, color .15s; }
   .tile:first-child { border-left: 0; }
@@ -79,19 +79,8 @@
   .today { margin: 0 28px 26px; }
   .thead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
   .thead h2 { font: 600 19px/1.2 var(--serif); margin: 0; }
-  .tquiet { color: var(--muted); font-size: 13px; margin-left: 6px; }
-  .tgroups { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 32px; }
-  .tgroup { border-top: 1px solid var(--rule); padding-top: 8px; min-width: 0; }
-  .tgroup h3 { font: 500 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 4px; }
-  .tgroup ul { list-style: none; margin: 0; padding: 0; }
-  .titem { display: flex; flex-direction: column; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; padding: 7px 0; cursor: pointer; transition: color .12s; }
-  .tgroup li:last-child .titem { border-bottom: 0; }
-  .titem b { font: 600 15px/1.3 var(--serif); }
-  .titem span { color: var(--muted); font-size: 12.5px; }
-  .titem:hover b { color: var(--accent); }
   .tmore { border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; padding: 6px 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
   .tmore:hover { color: var(--accent); text-decoration-color: currentColor; }
-  @media (max-width: 900px) { .tgroups { grid-template-columns: 1fr; gap: 14px; } }
   @media (max-width: 760px) { .today { margin-left: 14px; margin-right: 14px; } }
 
   /* Get started */
@@ -174,6 +163,8 @@
   td.st > .pill::before, .feed .pill[class*="p-"]::before { content: ''; width: 6px; height: 6px; background: currentColor; flex: none; }
   .p-Applied, .p-Speculative { color: var(--text); border-color: var(--rule); }
   .p-Responded, .p-Assessment, .p-Interview, .p-Offer, .p-Hired { color: var(--good); }
+  .p-due { color: var(--warn); }
+  .tile[data-t="Today"]:not(.zero) b { color: var(--accent); }
   .p-Rejected { color: var(--bad); }
   .p-SKIP, .p-Discarded, .p-Evaluated, .p- { color: var(--muted); }
   td.st { white-space: nowrap; }
@@ -211,7 +202,7 @@
     main { grid-template-columns: 1fr; }
     aside { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
   }
-  @media (max-width: 800px) { .tiles { grid-template-columns: repeat(3, 1fr); } .tile:nth-child(4) { border-left: 0; } .tile:nth-child(n+4) { border-top: 1px solid var(--line); } }
+  @media (max-width: 800px) { .tiles { grid-template-columns: repeat(4, 1fr); } .tile:nth-child(5) { border-left: 0; } .tile:nth-child(n+5) { border-top: 1px solid var(--line); } }
   @media (max-width: 760px) {
     header, main { padding-left: 14px; padding-right: 14px; } .tiles { margin-left: 14px; margin-right: 14px; }
     h1 { font-size: 26px; } .live { margin-left: 0; width: 100%; padding-bottom: 0; } header { padding-top: 20px; }
@@ -309,14 +300,13 @@
 <body>
 <header>
   <div class="masthead"><h1>Job search</h1><div class="dateline" id="dateline"></div></div>
-  <span class="live"><span class="dot" id="dot"></span><span id="updated">Loading…</span></span>
+  <span class="live"><span class="dot" id="dot"></span><span id="updated">Loadingâ€¦</span></span>
   <div class="hacts"><button type="button" class="hbtn icon-only" id="bellBtn"></button><button type="button" class="hbtn icon-only" id="themeBtn"></button>
   <button type="button" class="hbtn" id="settingsBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</button></div>
 </header>
 
 <div class="tiles" id="tiles" role="group" aria-label="Filter by stage"></div>
 <section class="today setup" id="setup" aria-label="Get started" hidden></section>
-<div class="today" id="today" aria-label="What needs you today"></div>
 
 <main>
   <section>
@@ -333,7 +323,7 @@
         <th data-k="date"><button type="button">Date<span class="arrow"></span></button></th>
         <th><span>Documents</span></th>
       </tr></thead>
-      <tbody id="rows"><tr><td colspan="5" class="empty">Loading jobs…</td></tr></tbody>
+      <tbody id="rows"><tr><td colspan="5" class="empty">Loading jobsâ€¦</td></tr></tbody>
     </table>
   </section>
 
@@ -366,6 +356,7 @@
 const ICON = {
   external: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
@@ -380,7 +371,7 @@ const ICON = {
 };
 const icon = (n) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 const ORDER = ['Offer', 'Interview', 'Assessment', 'Responded', 'Applied', 'Speculative', 'Evaluated', 'Hired', 'Rejected', 'Discarded', 'SKIP'];
-// Email reply signals (from the Gmail check) → label and the stage they imply
+// Email reply signals (from the Gmail check) â†’ label and the stage they imply
 const SIGNALS = {
   interview_invite: ['Interview invite', 'Interview'],
   offer: ['Offer', 'Offer'],
@@ -395,6 +386,7 @@ function stage(r) {
   return s && ['Applied', 'Speculative', 'Evaluated', 'Responded'].includes(r.status) ? s : r.status;
 }
 const TILES = [
+  ['Today', 'Today', (r) => isToday(r)],
   ['Ready', 'Ready to apply', (r) => r.status === 'Evaluated' && r.cover && !r.email],
   ['Applied', 'Applied', (r) => stage(r) === 'Applied'],
   ['Responded', 'Replied', (r) => stage(r) === 'Responded'],
@@ -494,16 +486,18 @@ function renderRows() {
     const email = !r.email ? ''
       : sig && !sig[1] ? `<div class="sig quiet">${icon('check')}${esc(sig[0])}</div>`
       : `<div class="sig"><span class="pill p-${esc(sig?.[1] || '')}">${icon('mail')}${esc(sig?.[0] || r.email)}</span></div>`;
+    const fu = dueFollowup(r);
+    const follow = fu ? `<div class="sig"><span class="pill p-due">${icon('clock')}Follow up Â· applied ${fu.days} days ago</span></div>` : '';
     const dim = ['Rejected', 'SKIP', 'Discarded'].includes(stage(r)) ? 'dim' : '';
     return `<tr class="row ${dim} ${flash.has(r.num) ? 'flash' : ''}" data-n="${r.num}" tabindex="0" aria-expanded="${open.has(r.num)}">
-      <td class="score ${r.score ? scoreCls(r.score) : ''}">${r.score ? r.score.toFixed(1) : '–'}</td>
+      <td class="score ${r.score ? scoreCls(r.score) : ''}">${r.score ? r.score.toFixed(1) : 'â€“'}</td>
       <td class="job"><b>${esc(r.company)}</b><div class="role">${esc(r.role)}</div></td>
-      <td class="st"><span class="pill p-${esc(r.status)}">${esc(r.status)}</span>${email}</td>
+      <td class="st"><span class="pill p-${esc(r.status)}">${esc(r.status)}</span>${email}${follow}</td>
       <td class="when">${esc(r.date)}</td>
       <td class="docs"><div class="dl">${links}${tools ? `<span class="tools">${tools}</span>` : ''}</div></td></tr>` +
       (open.has(r.num) ? `<tr class="notes"><td></td><td colspan="4"><b>Notes</b>${esc(r.notes) || 'No notes.'}</td></tr>` : '');
   }).join('') || `<tr><td colspan="5" class="empty">${data.rows.length
-    ? `No jobs match${$('q').value ? ` “${esc($('q').value)}”` : ' this filter'}.`
+    ? `No jobs match${$('q').value ? ` â€œ${esc($('q').value)}â€` : ' this filter'}.`
     : `No jobs yet. Give career-ops a job posting to evaluate and it shows up here.${data.tracker ? ` (Looking for the tracker at <code>${esc(data.tracker)}</code>.)` : ''}`}</td></tr>`;
   const toggle = (tr) => { const n = +tr.dataset.n; open.has(n) ? open.delete(n) : open.add(n); renderRows(); $('rows').querySelector(`tr[data-n="${n}"]`)?.focus(); };
   $('rows').querySelectorAll('tr.row').forEach((tr) => {
@@ -518,11 +512,11 @@ function renderRows() {
   });
 }
 
-// ── Preview drawer ──
+// â”€â”€ Preview drawer â”€â”€
 const TABS = [['report', 'Evaluation'], ['cv', 'CV'], ['cover', 'Cover letter'], ['prep', 'Prep notes']];
 let preview = null; // { num, tab }
 
-// Minimal markdown → HTML. Input is escaped first; only http(s) links are kept.
+// Minimal markdown â†’ HTML. Input is escaped first; only http(s) links are kept.
 function inline(s) {
   return esc(s)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
@@ -553,7 +547,7 @@ function md(text) {
     if (/^\s*([-*]|\d+\.)\s+/.test(l)) {
       const ordered = /^\s*\d+\./.test(l); let items = '';
       while (i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i])) {
-        items += `<li>${inline(lines[i++].replace(/^\s*([-*]|\d+\.)\s+(\[[ x]\]\s*)?/, (m, b, box) => box ? (box.includes('x') ? '☑ ' : '☐ ') : ''))}</li>`;
+        items += `<li>${inline(lines[i++].replace(/^\s*([-*]|\d+\.)\s+(\[[ x]\]\s*)?/, (m, b, box) => box ? (box.includes('x') ? 'â˜‘ ' : 'â˜ ') : ''))}</li>`;
       }
       html += ordered ? `<ol>${items}</ol>` : `<ul>${items}</ul>`; continue;
     }
@@ -591,7 +585,7 @@ function renderReport(rep, r) {
   }).join('');
   return `<div class="doc md">
     <div class="hero">
-      <div class="big ${score ? scoreCls(score) : ''}">${score != null ? Number(score).toFixed(1) : '–'}<small>/5</small></div>
+      <div class="big ${score ? scoreCls(score) : ''}">${score != null ? Number(score).toFixed(1) : 'â€“'}<small>/5</small></div>
       <div>
         ${s.final_decision ? `<div class="decision ${decisionCls(s.final_decision)}">${esc(s.final_decision)}</div>` : ''}
         <div class="facts">${facts}</div>
@@ -621,7 +615,7 @@ async function showTab() {
   const p = r[tab];
   if (!p) { body.innerHTML = '<div class="doc"><p class="empty">Not available for this job.</p></div>'; return; }
   if (p.endsWith('.pdf')) { body.innerHTML = `<iframe src="${file(p)}#view=FitH" title="${esc(tab)}"></iframe>`; return; }
-  body.innerHTML = '<div class="doc"><p class="empty">Loading…</p></div>';
+  body.innerHTML = '<div class="doc"><p class="empty">Loadingâ€¦</p></div>';
   try {
     if (tab === 'report') {
       const res = await fetch(`/api/report?p=${encodeURIComponent(p)}`);
@@ -653,7 +647,7 @@ function yv(v) {
     if (!v.length) return '<span class="empty">None</span>';
     if (v.every((x) => typeof x !== 'object')) return `<div class="facts">${v.map((x) => `<span class="pill">${esc(x)}</span>`).join('')}</div>`;
     return `<ul>${v.map((x) => `<li>${x && typeof x === 'object'
-      ? (x.name ? `<b>${esc(x.name)}</b>${Object.keys(x).length > 1 ? ' · ' : ''}` : '') + Object.entries(x).filter(([k]) => !(x.name && k === 'name')).map(([k, val]) => val && typeof val === 'object' ? `${esc(human(k))}: ${yv(val)}` : `<b>${esc(human(k))}:</b> ${esc(val)}`).join(' · ')
+      ? (x.name ? `<b>${esc(x.name)}</b>${Object.keys(x).length > 1 ? ' Â· ' : ''}` : '') + Object.entries(x).filter(([k]) => !(x.name && k === 'name')).map(([k, val]) => val && typeof val === 'object' ? `${esc(human(k))}: ${yv(val)}` : `<b>${esc(human(k))}:</b> ${esc(val)}`).join(' Â· ')
       : esc(x)}</li>`).join('')}</ul>`;
   }
   if (typeof v === 'object') return `<dl class="kv">${Object.entries(v).map(([k, val]) => `<dt>${esc(human(k))}</dt><dd>${yv(val)}</dd>`).join('')}</dl>`;
@@ -678,7 +672,7 @@ function settingsSearch(s) {
   const items = (a, sub) => a.length ? `<ul class="setlist">${a.map((i) => `<li>${onOff(i.enabled)}<div><div>${esc(i.name || '(unnamed)')}</div>${sub(i) ? `<div class="sub">${esc(sub(i))}</div>` : ''}</div></li>`).join('')}</ul>` : '<p class="empty">None</p>';
   const sec = (title, body, open) => `<details class="sec"${open ? ' open' : ''}><summary><h2>${title}</h2></summary><div>${body}</div></details>`;
   const sorted = (a) => [...a].sort((p, q) => q.enabled - p.enabled);
-  out += sec('Job boards', items(sorted(x.boards), (i) => [i.provider, i.notes].filter(Boolean).join(' · ')), true);
+  out += sec('Job boards', items(sorted(x.boards), (i) => [i.provider, i.notes].filter(Boolean).join(' Â· ')), true);
   out += sec('Title filter', x.title_filter ? yv(x.title_filter) : '<p class="empty">No title filter: every title gets through.</p>', true);
   out += sec('Location filter', x.location_filter ? yv(x.location_filter) : '<p class="empty">No location filter.</p>');
   out += sec('Web search queries', items(sorted(x.queries), (i) => i.query));
@@ -696,7 +690,7 @@ function settingsSkills(s) {
   return tip('Evaluations check each job requirement against your CV. A skill you have but haven\'t written down counts as a gap and lowers the score.',
     'Add missing skills to your CV, or ask career-ops to run the <code>expand</code> mode, which looks for skills you forgot to list.')
     + src(s, ['cv'])
-    + (s.skills ? `<div class="md">${md(s.skills)}</div>` : s.files.cv ? '<p class="empty">No skills section found in cv.md (a heading with “Skills” in it).</p>' : '');
+    + (s.skills ? `<div class="md">${md(s.skills)}</div>` : s.files.cv ? '<p class="empty">No skills section found in cv.md (a heading with â€œSkillsâ€ in it).</p>' : '');
 }
 function settingsRules(s) {
   return tip('Your salary targets, location policy, deal-breakers and how to frame your experience. Every score changes when this file changes.',
@@ -713,7 +707,7 @@ async function showSettings() {
   const body = $('dbody');
   try {
     if (!settingsData) {
-      body.innerHTML = '<div class="doc"><p class="empty">Loading…</p></div>';
+      body.innerHTML = '<div class="doc"><p class="empty">Loadingâ€¦</p></div>';
       const res = await fetch('/api/settings', { cache: 'no-store' });
       if (!res.ok) throw new Error();
       settingsData = await res.json();
@@ -757,7 +751,7 @@ function openPreview(num, tab) {
   const r = byNum(num);
   preview = { num, tab: tab || TABS.find(([k]) => r[k])?.[0] || 'report' };
   $('dtitle').textContent = r.company;
-  $('drole').textContent = `${r.role}${r.notes ? ' · ' + r.notes : ''}`;
+  $('drole').textContent = `${r.role}${r.notes ? ' Â· ' + r.notes : ''}`;
   renderStatusForm(r);
   lastFocus = document.activeElement;
   document.body.classList.add('preview');
@@ -783,8 +777,8 @@ function renderFeed() {
     const key = `${e.num}|${e.to}`, fresh = !firstPaint && !feedKeys.has(key);
     feedKeys.add(key);
     const r = byNum(e.num);
-    const name = r ? `${esc(r.company)} – ${esc(r.role)}` : `#${e.num}`;
-    return `<li${fresh ? ' class="new"' : ''}><span class="pill p-${esc(e.to)}">${esc(e.to)}</span> ${name}<div class="when">${esc(e.date.slice(0, 16).replace('T', ' '))}${e.from && e.from !== '-' ? ` · was ${esc(e.from)}` : ''}</div></li>`;
+    const name = r ? `${esc(r.company)} â€“ ${esc(r.role)}` : `#${e.num}`;
+    return `<li${fresh ? ' class="new"' : ''}><span class="pill p-${esc(e.to)}">${esc(e.to)}</span> ${name}<div class="when">${esc(e.date.slice(0, 16).replace('T', ' '))}${e.from && e.from !== '-' ? ` Â· was ${esc(e.from)}` : ''}</div></li>`;
   }).join('') || '<p class="empty">Nothing yet. When an application is sent, it shows up here within a few seconds.</p>';
 }
 
@@ -799,7 +793,7 @@ function renderReplies() {
         const link = gmail(m.gmail_link);
         return `<li>${sig ? `<span class="pill p-${esc(sig[1] || '')}">${esc(sig[0])}</span> ` : ''}<b>${esc(r ? r.company : (m.company || m.from || ''))}</b>
           <div>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer" title="Open in Gmail">${esc(m.subject || '(no subject)')}</a>` : esc(m.subject || '')}</div>
-          <div class="when">${esc(String(m.date || '').slice(0, 16).replace('T', ' '))}${r ? ` · ${esc(r.role)}` : ''}</div>${FEEDBACK[m.feedback_request] ? `<div class="when">${FEEDBACK[m.feedback_request]}</div>` : ''}</li>`;
+          <div class="when">${esc(String(m.date || '').slice(0, 16).replace('T', ' '))}${r ? ` Â· ${esc(r.role)}` : ''}</div>${FEEDBACK[m.feedback_request] ? `<div class="when">${FEEDBACK[m.feedback_request]}</div>` : ''}</li>`;
       }).join('')}</ul>`
     : '<p class="empty">No replies yet. To see answers from companies here, <a href="#" data-email-help>link your email</a>.</p>';
   $('replies').querySelector('[data-email-help]')?.addEventListener('click', (e) => { e.preventDefault(); openSettings('email'); });
@@ -807,13 +801,13 @@ function renderReplies() {
 
 function renderDateline() {
   const live = data.rows.filter((r) => !['SKIP', 'Discarded'].includes(r.status)).length;
-  $('dateline').textContent = `${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${live} ${live === 1 ? 'listing' : 'listings'}${data.demo ? ' · demo data' : ''}`;
+  $('dateline').textContent = `${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} Â· ${live} ${live === 1 ? 'listing' : 'listings'}${data.demo ? ' Â· demo data' : ''}`;
 }
 function render() {
-  renderDateline(); renderTiles(); renderToday(); renderRows(); renderFeed(); renderReplies();
+  renderDateline(); renderTiles(); renderRows(); renderFeed(); renderReplies();
   // Keep an open job panel in step with the tracker
   const r = preview && !preview.settings && byNum(preview.num);
-  if (r) $('drole').textContent = `${r.role}${r.notes ? ' · ' + r.notes : ''}`;
+  if (r) $('drole').textContent = `${r.role}${r.notes ? ' Â· ' + r.notes : ''}`;
   if (r && $('dsel') && document.activeElement !== $('dsel')) { $('dsel').value = r.status; $('dsave').disabled = true; }
 }
 
@@ -834,7 +828,7 @@ function diff() {
     const e = { date: now, num: r.num, from: old || 'new', to: r.status };
     seen.unshift(e); flash.add(r.num);
     if (selfChanges.has(r.num)) selfChanges.delete(r.num);
-    else toast(`${r.company}: ${old ? `${old} → ` : 'added as '}${r.status}`);
+    else toast(`${r.company}: ${old ? `${old} â†’ ` : 'added as '}${r.status}`);
     setTimeout(() => { flash.delete(r.num); }, 3000);
   }
   localStorage.setItem('seenChanges', JSON.stringify(seen.slice(0, 100)));
@@ -846,13 +840,13 @@ async function load() {
     const text = await res.text();
     const dot = $('dot'); dot.classList.remove('off', 'tick'); void dot.offsetWidth; dot.classList.add('tick');
     if (text === dataJson) {
-      $('updated').textContent = `Live · checked ${new Date().toLocaleTimeString()} · ${emailLine(data.email)}`;
+      $('updated').textContent = `Live Â· checked ${new Date().toLocaleTimeString()} Â· ${emailLine(data.email)}`;
       loadSetup();
       return;
     }
     prev = data; data = JSON.parse(text); dataJson = text; diff(); render();
     $('dot').classList.remove('off');
-    $('updated').textContent = `${data.updated ? `Live · tracker changed ${new Date(data.updated).toLocaleString()}` : 'Live · no tracker yet'} · ${emailLine(data.email)}`;
+    $('updated').textContent = `${data.updated ? `Live Â· tracker changed ${new Date(data.updated).toLocaleString()}` : 'Live Â· no tracker yet'} Â· ${emailLine(data.email)}`;
     loadSetup(!prev || prev.rows.length !== data.rows.length);
   } catch {
     $('dot').classList.add('off');
@@ -868,34 +862,16 @@ document.querySelectorAll('th[data-k] button').forEach((btn) => btn.onclick = ()
 });
 $('q').oninput = () => { saveView(); renderRows(); };
 $('showSkipped').onchange = () => { saveView(); renderRows(); };
-// Today: what needs you now. Follow-ups come from career-ops' cadence rules,
-// replies from the email check, and ready jobs from the tracker.
+// Today: jobs that need you now. Follow-ups due come from career-ops' cadence rules
+// (followup-cadence.mjs), replies from the email check, ready jobs from the tracker.
 const OPEN_STAGES = ['Evaluated', 'Speculative', 'Applied', 'Responded'];
-function todayGroups() {
-  const follow = (data.followups || []).map((f) => ({ f, r: byNum(f.num) }))
-    // A job that already got a real reply is in the Answer column instead
-    .filter(({ r }) => r && OPEN_STAGES.includes(stage(r)) && (!r.email || r.email === 'auto_confirmation'))
-    .sort((a, b) => b.f.days - a.f.days)
-    .map(({ f, r }) => ({ r, sub: `Applied ${f.days} ${f.days === 1 ? 'day' : 'days'} ago${f.followups ? ` · ${f.followups} follow-up${f.followups > 1 ? 's' : ''} sent` : ' · no follow-up yet'}` }));
-  const reply = data.rows
-    .filter((r) => (r.email === 'interview_invite' || r.email === 'need_action' || r.email === 'offer') && OPEN_STAGES.includes(r.status))
-    .map((r) => ({ r, sub: SIGNALS[r.email][0] }));
-  const apply = data.rows.filter(TILES[0][2]).sort((a, b) => (b.score || 0) - (a.score || 0))
-    .map((r) => ({ r, sub: `${r.score ? r.score.toFixed(1) + ' · ' : ''}CV and cover letter ready` }));
-  return [['reply', 'Answer', reply], ['follow', 'Follow up', follow], ['apply', 'Apply', apply]];
+function dueFollowup(r) {
+  const f = (data.followups || []).find((x) => x.num === r.num);
+  // A job with a real reply needs an answer, not a follow-up
+  return f && OPEN_STAGES.includes(stage(r)) && (!r.email || r.email === 'auto_confirmation') ? f : null;
 }
-function renderToday() {
-  const groups = todayGroups();
-  const total = groups.reduce((n, [, , items]) => n + items.length, 0);
-  $('today').innerHTML = `<div class="thead"><h2>Today</h2><span class="count">${total ? total : ''}</span>${total ? '' : '<span class="tquiet">Nothing needs you right now.</span>'}</div>` +
-    (total ? `<div class="tgroups">${groups.map(([k, title, items]) => `<div class="tgroup">
-      <h3>${title} <span class="count">${items.length}</span></h3>
-      ${items.length ? `<ul>${items.slice(0, 4).map(({ r, sub }) => `<li><button type="button" class="titem" data-n="${r.num}"><b>${esc(r.company)}</b><span>${esc(sub)}</span></button></li>`).join('')}</ul>` : '<p class="empty">Nothing due.</p>'}
-      ${items.length > 4 ? (k === 'apply' ? `<button type="button" class="tmore" data-tile="Ready">See all ${items.length}</button>` : `<p class="empty">${items.length - 4} more</p>`) : ''}
-    </div>`).join('')}</div>` : '');
-  $('today').querySelectorAll('.titem').forEach((b) => b.onclick = () => openPreview(Number(b.dataset.n)));
-  $('today').querySelectorAll('.tmore').forEach((b) => b.onclick = () => { tileFilter = b.dataset.tile; saveView(); render(); $('rows').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-}
+const needsAnswer = (r) => ['interview_invite', 'need_action', 'offer'].includes(r.email) && OPEN_STAGES.includes(r.status);
+const isToday = (r) => needsAnswer(r) || Boolean(dueFollowup(r)) || TILES[1][2](r);
 
 // Status changes from the side panel, through career-ops' own set-status.mjs.
 const selfChanges = new Set();
@@ -910,8 +886,8 @@ function renderStatusForm(r) {
   $('dnote').onkeydown = (e) => { if (e.key === 'Enter' && !save.disabled) save.click(); };
   save.onclick = async () => {
     const cur = byNum(r.num);
-    save.disabled = true; save.textContent = 'Saving…';
-    const ok = await postStatus({ num: cur.num, status: sel.value, expect: cur.status, note: $('dnote').value }, `${cur.company}: ${cur.status} → ${sel.value}`);
+    save.disabled = true; save.textContent = 'Savingâ€¦';
+    const ok = await postStatus({ num: cur.num, status: sel.value, expect: cur.status, note: $('dnote').value }, `${cur.company}: ${cur.status} â†’ ${sel.value}`);
     save.textContent = 'Save';
     if (ok) $('dnote').value = ''; else save.disabled = false;
   };
@@ -996,7 +972,7 @@ function settingsEmail(s) {
     'Replies then show as badges on each job, fill the Answer column in Today, and move the stage counts.')
     + status
     + `<h2>With the Claude desktop app and Gmail</h2><ol>
-      <li>In Claude, open <b>Settings → Connectors</b> and connect <b>Gmail</b>, with the account you apply from.</li>
+      <li>In Claude, open <b>Settings â†’ Connectors</b> and connect <b>Gmail</b>, with the account you apply from.</li>
       <li>Copy the prompt below. In it, replace <code>&lt;Your name&gt;</code> with the name you sign emails with. Step 6 replies to rejections from roles rated 4.0 or higher to ask for feedback: delete it if you don't want any email sent for you.</li>
       <li>In the desktop app, open the <b>Code</b> tab, then <b>Scheduled</b>, and add a task. Folder: your career-ops folder. Prompt: your edited copy. Schedule: daily at 09:00 and 18:00, or whatever suits you.</li>
       <li>Click <b>Run now</b> once and allow the Gmail tools, so later runs don't stop to ask.</li></ol>`
@@ -1008,7 +984,7 @@ function settingsEmail(s) {
 
 // First-visit tour: three hints, once, after there are jobs to point at.
 const TOUR = [
-  ['#today', 'Start here each day', 'Replies to answer, follow-ups that are due, and jobs ready to send.'],
+  ['.tile[data-t="Today"]', 'Start here each day', 'Jobs that need you now: replies to answer, follow-ups that are due, and applications ready to send.'],
   ['#settingsBtn', 'What shapes your results', 'The job boards, profile and skills that decide which jobs you see and how they score.'],
   ['#rows tr[data-n]', 'Open a job', 'Read its evaluation, CV and cover letter, and change its status as things move.'],
 ];
