@@ -36,7 +36,18 @@
   ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
   a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
-  .ico { width: 14px; height: 14px; flex: none; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .ico { width: 14px; height: 14px; flex: none; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: square; stroke-linejoin: miter; }
+  /* Icons are drawn with square ends, like printer's rules, so they belong to the page and not to an icon library */
+  /* Every enabled control shows it can be clicked; disabled ones say they can't */
+  a[href], button, select, summary, label[for], label.chk, input[type=checkbox] { cursor: pointer; }
+  button:disabled, select:disabled, input:disabled { cursor: not-allowed; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  /* Touch screens get 44px targets */
+  @media (pointer: coarse) {
+    .hbtn, .ibtn, .tmore, #toast button { min-height: 44px; }
+    .ibtn, .hbtn.icon-only, #helpBtn { min-width: 44px; }
+    .dl { row-gap: 6px; }
+  }
   .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
   /* Masthead: title, dateline, then a thick-and-thin double rule */
@@ -65,13 +76,9 @@
   .tile { position: relative; background: transparent; border: 0; border-left: 1px solid var(--line); padding: 14px 16px 12px; cursor: pointer; text-align: left; color: inherit; font: inherit;
           transition: background-color .15s, color .15s; }
   .tile:first-child { border-left: 0; }
-  /* Cursor spotlight (after React Bits' Spotlight Card) */
-  .tile::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .2s;
-    background: radial-gradient(160px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%); }
-  .tile:hover::after { opacity: 1; }
+  .tile:hover { background: var(--chip); }
   .tile[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
   .tile[aria-pressed="true"] b, .tile[aria-pressed="true"] span { color: var(--on-primary) !important; }
-  .tile[aria-pressed="true"]::after { display: none; }
   .tile b { display: block; font: 500 30px/1.1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
   .tile.zero b { color: var(--muted); }
   .tile span { color: var(--muted); font-size: 12px; letter-spacing: .03em; }
@@ -80,11 +87,11 @@
   #toast div { display: flex; align-items: center; gap: 14px; background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: var(--radius); box-shadow: 0 8px 24px #0003; font-size: 13px; animation: toast-in .25s var(--ease); }
   #toast button { border: 0; background: none; color: inherit; font: 600 13px/1 system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 2px 0; }
   .hbtn[aria-pressed="true"] { color: var(--accent); }
-  .hbtn:disabled { opacity: .45; cursor: default; }
+  .hbtn:disabled { opacity: .45; cursor: not-allowed; }
   .hbtn:disabled:hover { background: transparent; border-color: var(--rule); color: var(--text); }
   .hbtn.primary:disabled, .hbtn.primary:disabled:hover { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 
-  /* Today: three short columns of what needs you now */
+  /* Setup checklist block, shown above the jobs until every step is done */
   .today { margin: 0 28px 26px; }
   .thead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
   .thead h2 { font: 600 19px/1.2 var(--serif); margin: 0; }
@@ -92,7 +99,7 @@
   .tmore:hover { color: var(--accent); text-decoration-color: currentColor; }
   @media (max-width: 760px) { .today { margin-left: 14px; margin-right: 14px; } }
 
-  /* Get started */
+  /* Setup steps */
   .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0 28px; }
   .steps li { display: flex; gap: 12px; border-top: 1px solid var(--rule); padding: 10px 0 14px; min-width: 0; }
   .steps b { font: 600 15px/1.3 var(--serif); }
@@ -155,7 +162,8 @@
   table { width: 100%; border-collapse: collapse; }
   th, td { padding: 13px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
   th:first-child, td:first-child { padding-left: 10px; }
-  th { padding: 0; font: 500 11px/1 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); white-space: nowrap; }
+  /* Column heads and card labels are set in serif small caps, the way a printed listings table labels its columns */
+  th { padding: 0; font: 600 13px/1 var(--serif); font-variant: all-small-caps; letter-spacing: .04em; color: var(--muted); white-space: nowrap; }
   th > span, th > button { display: block; padding: 10px 12px; }
   th:first-child > span, th:first-child > button { padding-left: 10px; }
   th button { width: 100%; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; cursor: pointer; }
@@ -271,7 +279,7 @@
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; margin-top: 14px; }
   @media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
   .card { border-top: 1px solid var(--rule); padding: 10px 0 4px; }
-  .card h3, .md .card h3 { margin: 0 0 6px; font: 500 11px/1.4 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .card h3, .md .card h3 { margin: 0 0 6px; font: 600 13px/1.4 var(--serif); font-variant: all-small-caps; color: var(--muted); letter-spacing: .04em; }
   .card ul { margin: 0; padding-left: 18px; }
   .card li { margin: 3px 0; }
   .md .card table { display: table; width: 100%; }
@@ -337,7 +345,7 @@
   <div id="staleList"></div>
   <div class="dlgacts"><button type="button" class="tmore" id="staleCancel">Cancel</button><button type="button" class="hbtn primary" id="staleGo" disabled>Archive</button></div>
 </dialog>
-<section class="today setup" id="setup" aria-label="Get started" hidden></section>
+<section class="today setup" id="setup" aria-label="Set up your search" hidden></section>
 
 <main>
   <section>
@@ -472,13 +480,6 @@ function countUp(el, key) {
   };
   requestAnimationFrame(step);
 }
-// Cursor spotlight on the stage strip (after React Bits' Spotlight Card)
-$('tiles').addEventListener('pointermove', (e) => {
-  const t = e.target.closest('.tile'); if (!t) return;
-  const r = t.getBoundingClientRect();
-  t.style.setProperty('--mx', `${e.clientX - r.left}px`); t.style.setProperty('--my', `${e.clientY - r.top}px`);
-});
-
 function renderTiles() {
   $('tiles').innerHTML = TILES.map(([k, label, f]) => {
     const n = data.rows.filter(f).length;
@@ -640,7 +641,7 @@ function renderReport(rep, r) {
 async function showTab() {
   if (preview.settings) return showSettings();
   const r = byNum(preview.num), tab = preview.tab;
-  $('dtabs').innerHTML = TABS.filter(([k]) => r[k]).map(([k, label]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${label}</button>`).join('') +
+  $('dtabs').innerHTML = TABS.filter(([k]) => r[k]).map(([k, label]) => `<button type="button" data-tab="${k}" class="${k === tab ? 'on' : ''}" aria-pressed="${k === tab}">${label}</button>`).join('') +
     `<span class="actions">` +
     (r.cv ? `<a href="#" id="dreveal">${icon('folder')}Open folder</a>` : '') +
     (r[tab] && tab !== 'report' ? `<a href="${file(r[tab])}" target="_blank">${icon('external')}Open in new tab</a>` : '') +
@@ -755,7 +756,7 @@ function settingsRules(s) {
 let settingsData = null;
 async function showSettings() {
   const tab = preview.tab;
-  $('dtabs').innerHTML = SET_TABS.map(([k, label]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${label}</button>`).join('');
+  $('dtabs').innerHTML = SET_TABS.map(([k, label]) => `<button type="button" data-tab="${k}" class="${k === tab ? 'on' : ''}" aria-pressed="${k === tab}">${label}</button>`).join('');
   $('dtabs').querySelectorAll('button').forEach((b) => b.onclick = () => { preview.tab = b.dataset.tab; showSettings(); });
   const body = $('dbody');
   try {
@@ -992,7 +993,7 @@ function renderSetup() {
   const notes = Object.fromEntries((setupData.unpersonalized || []).map((u) => [u.path, u.impact]));
   const why = { profile: notes['config/profile.yml'] || notes['modes/_profile.md'], boards: notes['portals.yml'], cv: notes['cv.md'] };
   el.hidden = false;
-  el.innerHTML = `<div class="thead"><h2>Get started</h2><span class="count">${done} of ${steps.length} done</span>
+  el.innerHTML = `<div class="thead"><h2>Set up your search</h2><span class="count">${done} of ${steps.length} done</span>
       <button type="button" class="tmore" id="setupHide">Hide</button></div>
     <ol class="steps">${steps.map((s, i) => {
       const [title, how, cmd] = SETUP[s.key];

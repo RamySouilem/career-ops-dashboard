@@ -10,7 +10,7 @@ It reads the files career-ops already writes. It changes only three things, and 
 |---|---|---|
 | ![Evaluation rendered as score, strengths, gaps and requirement match](screenshots/evaluation.png) | ![Settings panel with On and Off switches for job boards](screenshots/settings.png) | ![A tour hint pointing at the Today filter](screenshots/tour.png) |
 
-| Get started (fresh install) | Light theme | Phone |
+| Setup checklist (fresh install) | Light theme | Phone |
 |---|---|---|
 | ![Five setup steps, each with a command to copy](screenshots/get-started.png) | ![The dashboard in light mode](screenshots/dashboard-light.png) | ![The dashboard as cards on a phone](screenshots/phone.png) |
 
@@ -41,7 +41,7 @@ Your browser opens http://localhost:4321 on its own. Add `--no-open` (`npm run j
 
 To use another port, set `PORT` (`PORT=4322 npm run jobs:dashboard` on macOS and Linux, `$env:PORT=4322; npm run jobs:dashboard` in PowerShell). It listens on 127.0.0.1 only. It works on Windows, macOS and Linux with the Node.js version career-ops needs.
 
-A fresh install shows a **Get started** checklist: add your CV, say what you're looking for, pick where to search, evaluate your first job, and link your email. Each step ticks itself off once career-ops creates the file, using career-ops' own setup check (`doctor.mjs`), and each has the command to copy into your AI tool. Once there are jobs, a short tour points out the main features, once.
+A fresh install shows a **Set up your search** checklist: add your CV, say what you're looking for, pick where to search, evaluate your first job, and link your email. Each step ticks itself off once career-ops creates the file, using career-ops' own setup check (`doctor.mjs`), and each has the command to copy into your AI tool. Once there are jobs, a short tour points out the main features, once.
 
 ## What it shows
 
