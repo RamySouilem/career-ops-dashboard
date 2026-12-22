@@ -52,6 +52,7 @@
   .hacts { display: flex; gap: 8px; }
   .hbtn.icon-only { padding: 8px; }
   .hbtn.icon-only .ico { width: 15px; height: 15px; }
+  #helpBtn { width: 33px; justify-content: center; font: 600 15px/15px var(--serif); }
 
   /* Pipeline strip: one ruled row of figures; the chosen stage prints in reverse */
   .tiles { display: grid; grid-template-columns: repeat(7, 1fr); margin: 0 28px 22px; border: 1px solid var(--rule); }
@@ -101,6 +102,8 @@
   pre.prompt { white-space: pre-wrap; font: 12px/1.5 var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; max-height: 360px; overflow: auto; }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+  .empty a { color: var(--text); text-decoration-color: var(--rule); text-underline-offset: 3px; }
+  .empty a:hover { color: var(--accent); }
   /* Archive dialog */
   .dlg { width: min(520px, calc(100vw - 32px)); max-height: 80vh; background: var(--panel); color: var(--text); border: 1px solid var(--rule); border-radius: var(--radius); padding: 18px 20px; box-shadow: 0 20px 50px var(--shade); }
   .dlg::backdrop { background: var(--shade); }
@@ -120,6 +123,7 @@
   @media (prefers-reduced-motion: reduce) { .tour { animation: none; } }
 
   /* Status change in the job panel */
+  .dstatus[hidden], [hidden] { display: none !important; }
   .dstatus { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; }
   .dstatus label { color: var(--muted); }
   .dstatus select, .dstatus input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 8px; }
@@ -312,7 +316,7 @@
 <header>
   <div class="masthead"><h1>Job search</h1><div class="dateline" id="dateline"></div></div>
   <span class="live"><span class="dot" id="dot"></span><span id="updated">Loading…</span></span>
-  <div class="hacts"><button type="button" class="hbtn icon-only" id="bellBtn"></button><button type="button" class="hbtn icon-only" id="themeBtn"></button>
+  <div class="hacts"><button type="button" class="hbtn icon-only" id="helpBtn" aria-label="Show the tour" title="Show the tour (?)">?</button><button type="button" class="hbtn icon-only" id="bellBtn"></button><button type="button" class="hbtn icon-only" id="themeBtn"></button>
   <button type="button" class="hbtn" id="settingsBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</button></div>
 </header>
 
@@ -847,6 +851,7 @@ function renderDateline() {
 }
 function render() {
   renderDateline(); renderTiles(); renderRows(); renderFeed(); renderReplies();
+  $('archiveBtn').hidden = !data.rows.some((r) => stage(r) === 'Applied');
   // Keep an open job panel in step with the tracker
   const r = preview && !preview.settings && byNum(preview.num);
   if (r) $('drole').textContent = `${r.role}${r.notes ? ' · ' + r.notes : ''}`;
@@ -1024,40 +1029,51 @@ function settingsEmail(s) {
       <h2>No mailbox access</h2><p>Paste a reply by hand with <code>node paste-reply.mjs</code>, then run the <code>reply-watch</code> mode to label it.</p>`;
 }
 
-// First-visit tour: three hints, once, after there are jobs to point at.
+// First-visit tour, once (TOUR_VERSION bumps when it gains steps). The ? button replays it.
+const TOUR_VERSION = '2';
 const TOUR = [
-  ['.tile[data-t="Today"]', 'Start here each day', 'Jobs that need you now: replies to answer, follow-ups that are due, and applications ready to send.'],
-  ['#settingsBtn', 'What shapes your results', 'The job boards, profile and skills that decide which jobs you see and how they score.'],
-  ['#rows tr[data-n]', 'Open a job', 'Read its evaluation, CV and cover letter, and change its status as things move.'],
+  ['.tile[data-t="Today"]', 'Start here each day', 'Jobs that need you now: replies to answer, follow-ups that are due, and applications ready to send. Click to filter the list.'],
+  ['#rows tr[data-n] td.job', 'Open a job', 'Click a job to read its evaluation, CV and cover letter, and to change its status. A pop-up lets you undo a change.'],
+  ['#rows a[href*="linkedin.com"]', 'Ask for a referral', 'Jobs rated 4.0 or higher get this button: it searches LinkedIn for people you know at the company.'],
+  ['#archiveBtn', 'Keep the list clean', 'Archive applications that never got a reply. You see the list before anything changes.'],
+  ['#bellBtn', 'Hear about interviews', 'Turn on desktop alerts for interview invites and offers that the email check finds.'],
+  ['#settingsBtn', 'What shapes your results', 'Your job boards, profile, skills and scoring rules. Switch boards on or off, and link your email.'],
 ];
 let touring = false;
 function maybeTour() {
-  if (touring || localStorage.getItem('toured') || setupOpen() || preview || !data?.rows.length) return;
+  if (touring || localStorage.getItem('toured') === TOUR_VERSION || setupOpen() || preview || !data?.rows.length) return;
+  startTour();
+}
+function startTour() {
+  if (preview) closePreview?.();
   touring = true; tourStep(0);
 }
 function tourStep(i) {
   document.querySelectorAll('.tour-on').forEach((n) => n.classList.remove('tour-on'));
   $('tour')?.remove();
-  const step = TOUR[i];
+  // Skip steps whose target isn't on the page (no 4.0+ jobs, notifications unsupported…)
+  const steps = TOUR.filter(([sel]) => { const el = document.querySelector(sel); return el && el.offsetParent; });
+  const step = steps[i];
   const target = step && document.querySelector(step[0]);
-  if (!step || !target) { localStorage.setItem('toured', '1'); touring = false; return; }
+  if (!step) { localStorage.setItem('toured', TOUR_VERSION); touring = false; return; }
   target.classList.add('tour-on');
   target.scrollIntoView({ block: 'nearest' });
   const r = target.getBoundingClientRect();
   const box = document.createElement('div');
   box.id = 'tour'; box.className = 'tour'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', 'tourT');
-  box.innerHTML = `<b id="tourT">${step[1]}</b><p>${step[2]}</p><div><span>${i + 1} of ${TOUR.length}</span>
-    <button type="button" class="tmore" id="tourSkip">Skip</button><button type="button" class="hbtn" id="tourNext">${i === TOUR.length - 1 ? 'Done' : 'Next'}</button></div>`;
+  box.innerHTML = `<b id="tourT">${step[1]}</b><p>${step[2]}</p><div><span>${i + 1} of ${steps.length}</span>
+    <button type="button" class="tmore" id="tourSkip">Skip</button><button type="button" class="hbtn" id="tourNext">${i === steps.length - 1 ? 'Done' : 'Next'}</button></div>`;
   document.body.append(box);
   const w = box.offsetWidth;
   box.style.left = `${Math.max(12, Math.min(r.left + scrollX, scrollX + innerWidth - w - 12))}px`;
   box.style.top = `${r.bottom + scrollY + 10}px`;
-  const end = () => tourStep(TOUR.length);
+  const end = () => tourStep(steps.length);
   $('tourNext').onclick = () => tourStep(i + 1);
   $('tourSkip').onclick = end;
   box.onkeydown = (e) => { if (e.key === 'Escape') end(); };
   $('tourNext').focus({ preventScroll: true });
 }
+$('helpBtn').onclick = () => startTour();
 
 // Archive quiet applications through career-ops' close-stale.mjs: preview first, then confirm.
 async function previewStale() {
@@ -1105,9 +1121,11 @@ try {
 
 // "/" jumps to search, as on most sites.
 document.addEventListener('keydown', (e) => {
-  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || preview) return;
+  if (!['/', '?'].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || preview) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
-  e.preventDefault(); $('q').focus(); $('q').select();
+  e.preventDefault();
+  if (e.key === '?') return startTour();
+  $('q').focus(); $('q').select();
 });
 
 // Desktop notifications for interview invites and offers (opt-in, this browser only).

@@ -6,7 +6,7 @@
 >
 > ![The job dashboard with demo data](job-dashboard/screenshots/dashboard.png)
 >
-> Replies from Gmail can show up there too: see [Link your email](job-dashboard/README.md#link-your-email-optional).
+> It shows what needs you today, opens each job's evaluation, CV and cover letter, and lets you change a status, find a referral on LinkedIn for top-rated jobs, archive applications that went quiet and switch job boards on or off. A fresh install gets a setup checklist, and a short tour on first visit. Replies from Gmail can show up there too: see [Link your email](job-dashboard/README.md#link-your-email-optional). The [dashboard README](job-dashboard/README.md) covers every feature.
 
 <p align="center">
   <a href="README.md">English</a> |
