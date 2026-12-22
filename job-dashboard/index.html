@@ -4,28 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Job search dashboard</title>
+<script>document.documentElement.dataset.theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';</script>
 <style>
   /* "Classifieds": the job search as a newspaper's listings page. Newsprint ground, ink type,
      serif headlines, figures set in mono, and one postmark-red accent for what is live or chosen. */
+  /* Night edition is the default; the day edition is a switch in the masthead. */
   :root {
-    --bg: #f1ede3; --panel: #f7f4ec; --text: #1b1914; --muted: #6a6355; --line: #d6cebd; --rule: #1b1914;
-    --accent: #c8401c; --good: #2f6b40; --warn: #8f6200; --bad: #9b2f22; --chip: #e7e1d3;
+    --bg: #151410; --panel: #1c1a15; --text: #ece6d7; --muted: #a59c89; --line: #35312a; --rule: #ece6d7;
+    --accent: #ff6b3d; --good: #82c595; --warn: #e2b259; --bad: #ec8a76; --chip: #26231d; --shade: #000a;
     --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
     --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
     --radius: 3px; --ease: cubic-bezier(.16, 1, .3, 1);
-    color-scheme: light dark;
+    color-scheme: dark;
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #151410; --panel: #1c1a15; --text: #ece6d7; --muted: #a59c89; --line: #35312a; --rule: #ece6d7;
-            --accent: #ff6b3d; --good: #82c595; --warn: #e2b259; --bad: #ec8a76; --chip: #26231d; }
+  :root[data-theme="light"] {
+    --bg: #e8e7e2; --panel: #f0efeb; --text: #1b1a17; --muted: #5d5b54; --line: #cfccc3; --rule: #1b1a17;
+    --accent: #c03d1a; --good: #2b6a3d; --warn: #855c00; --bad: #9b2f22; --chip: #dcdad3; --shade: #1b1a1766;
+    color-scheme: light;
   }
   * { box-sizing: border-box; }
   html { scrollbar-color: var(--line) transparent; }
   body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); caret-color: var(--accent); }
   /* Paper grain (after React Bits' Noise background): a fixed, static texture, no animation */
-  body::before { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 30; opacity: .05; mix-blend-mode: multiply;
+  body::before { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 30; opacity: .035; mix-blend-mode: screen;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-  @media (prefers-color-scheme: dark) { body::before { mix-blend-mode: screen; opacity: .035; } }
+  :root[data-theme="light"] body::before { mix-blend-mode: multiply; opacity: .05; }
   ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
   a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
@@ -46,6 +49,9 @@
   .hbtn { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--rule); background: transparent; color: var(--text); font: 500 13px/1 system-ui, sans-serif;
           padding: 8px 12px; border-radius: var(--radius); cursor: pointer; transition: background-color .15s, color .15s; margin-bottom: 1px; }
   .hbtn:hover { background: var(--text); color: var(--bg); }
+  .hacts { display: flex; gap: 8px; }
+  .hbtn.icon-only { padding: 8px; }
+  .hbtn.icon-only .ico { width: 15px; height: 15px; }
 
   /* Pipeline strip: one ruled row of figures; the chosen stage prints in reverse */
   .tiles { display: grid; grid-template-columns: repeat(6, 1fr); margin: 0 28px 22px; border: 1px solid var(--rule); }
@@ -82,13 +88,14 @@
 
   table { width: 100%; border-collapse: collapse; }
   th, td { padding: 13px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th:first-child, td:first-child { padding-left: 0; }
+  th:first-child, td:first-child { padding-left: 10px; }
   th { padding: 0; font: 500 11px/1 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); white-space: nowrap; }
   th > span, th > button { display: block; padding: 10px 12px; }
-  th:first-child > span, th:first-child > button { padding-left: 0; }
+  th:first-child > span, th:first-child > button { padding-left: 10px; }
   th button { width: 100%; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; cursor: pointer; }
   th button:hover { color: var(--text); }
   th .arrow { display: inline-block; width: 1em; margin-left: 3px; color: var(--accent); }
+  th .arrow .ico { width: 11px; height: 11px; vertical-align: -1px; stroke-width: 2.25; }
   tr.row { cursor: pointer; }
   tr.row > td { transition: background-color .12s; }
   tr.row:hover > td, tr.row:focus-visible > td { background: color-mix(in srgb, var(--chip) 70%, transparent); }
@@ -153,6 +160,7 @@
     h1 { font-size: 26px; } .live { margin-left: 0; width: 100%; padding-bottom: 0; } header { padding-top: 20px; }
     aside { grid-template-columns: 1fr; }
     thead { display: none; }
+    .bar input[type=search] { order: 3; flex-basis: 100%; }
     #rows tr.row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "score job st" ". docs docs" ". when when"; border-bottom: 1px solid var(--line); padding: 12px 0; column-gap: 8px; }
     #rows tr.row > td { border: 0; padding: 0; min-width: 0; background: none !important; }
     #rows tr.row:hover, #rows tr.row:focus-visible { background: var(--chip); }
@@ -163,7 +171,7 @@
   }
 
   /* Side panel */
-  #shade { position: fixed; inset: 0; background: color-mix(in srgb, var(--text) 35%, transparent); display: none; z-index: 10; }
+  #shade { position: fixed; inset: 0; background: var(--shade); display: none; z-index: 10; }
   #drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(920px, 96vw); background: var(--panel); border-left: 2px solid var(--rule);
             display: none; flex-direction: column; z-index: 11; box-shadow: -12px 0 40px #0003; }
   body.preview #shade { display: block; } body.preview #drawer { display: flex; animation: panel-in .25s var(--ease); } body.preview { overflow: hidden; }
@@ -181,7 +189,8 @@
   .tabs .actions { margin-left: auto; display: flex; gap: 16px; align-items: center; }
   .tabs a { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); text-decoration: none; }
   .tabs a:hover { color: var(--accent); text-decoration: underline; }
-  @media (max-width: 640px) { .tabs { flex-wrap: wrap; } .tabs .actions { width: 100%; margin: 4px 0 8px; } }
+  @media (max-width: 640px) { #drawer { width: 100vw; border-left: 0; } .dhead { padding: 16px 16px 0; } .dhead h2 { font-size: 21px; } .doc { padding: 18px 16px 40px; }
+    .tabs { flex-wrap: wrap; } .tabs .actions { width: 100%; margin: 4px 0 8px; } }
   .dbody { flex: 1; overflow: auto; }
   .dbody iframe { width: 100%; height: 100%; border: 0; display: block; background: #525659; }
   .doc { padding: 22px 24px 48px; max-width: 860px; }
@@ -244,7 +253,8 @@
 <header>
   <div class="masthead"><h1>Job search</h1><div class="dateline" id="dateline"></div></div>
   <span class="live"><span class="dot" id="dot"></span><span id="updated">Loading…</span></span>
-  <button type="button" class="hbtn" id="settingsBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</button>
+  <div class="hacts"><button type="button" class="hbtn icon-only" id="themeBtn"></button>
+  <button type="button" class="hbtn" id="settingsBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</button></div>
 </header>
 
 <div class="tiles" id="tiles" role="group" aria-label="Filter by stage"></div>
@@ -300,6 +310,10 @@ const ICON = {
   check: '<path d="M20 6 9 17l-5-5"/>',
   half: '<circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
 };
 const icon = (n) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 const ORDER = ['Offer', 'Interview', 'Assessment', 'Responded', 'Applied', 'Speculative', 'Evaluated', 'Hired', 'Rejected', 'Discarded', 'SKIP'];
@@ -398,7 +412,7 @@ function renderRows() {
   document.querySelectorAll('th[data-k]').forEach((th) => {
     const on = th.dataset.k === sortKey;
     th.setAttribute('aria-sort', on ? (sortDir > 0 ? 'ascending' : 'descending') : 'none');
-    th.querySelector('.arrow').textContent = on ? (sortDir > 0 ? '↑' : '↓') : '';
+    th.querySelector('.arrow').innerHTML = on ? icon(sortDir > 0 ? 'up' : 'down') : '';
   });
 
   $('rows').innerHTML = rows.map((r) => {
@@ -563,7 +577,7 @@ async function reveal(path, label) {
 
 // Settings panel: the user-layer files that steer scans and scoring, read-only.
 const SET_TABS = [['search', 'Job search'], ['profile', 'Profile'], ['skills', 'Skills'], ['rules', 'Scoring rules']];
-const human = (k) => String(k).replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+const human = (k) => String(k).replace(/_/g, ' ').replace(/\b(pdf|cv|url|api)\b/gi, (m) => m.toUpperCase()).replace(/^\w/, (c) => c.toUpperCase());
 function yv(v) {
   if (v == null || v === '') return '<span class="empty">Not set</span>';
   if (Array.isArray(v)) {
@@ -579,6 +593,7 @@ function yv(v) {
 const onOff = (on) => `<span class="pill ${on ? 'on' : 'off'}">${on ? 'On' : 'Off'}</span>`;
 const src = (s, keys) => `<div class="src">${keys.map((k) => s.files[k]
   ? `<span>From <code>${esc(s.files[k])}</code></span><a href="#" data-reveal="${esc(s.files[k])}">${icon('folder')}Show in folder</a>`
+  : k === 'custom' ? '<span>No <code>modes/_custom.md</code>: house rules are optional.</span>'
   : `<span>No <code>${esc({ portals: 'portals.yml', profile: 'config/profile.yml', cv: 'cv.md', rules: 'modes/_profile.md', custom: 'modes/_custom.md' }[k])}</code> yet: career-ops creates it during setup.</span>`).join('')}</div>`;
 const tip = (...lines) => `<div class="tip">${lines.map((l) => `<p>${l}</p>`).join('')}</div>`;
 const HOWTO = 'Edit the file, or tell career-ops what to change in plain words. The next scan or evaluation uses it.';
@@ -651,6 +666,21 @@ function openSettings() {
   $('dclose').focus();
 }
 $('settingsBtn').onclick = openSettings;
+
+// Dark is the default; the choice is remembered in this browser.
+function paintThemeBtn() {
+  const light = document.documentElement.dataset.theme === 'light';
+  $('themeBtn').innerHTML = icon(light ? 'moon' : 'sun');
+  $('themeBtn').setAttribute('aria-label', light ? 'Switch to dark theme' : 'Switch to light theme');
+  $('themeBtn').title = light ? 'Dark theme' : 'Light theme';
+}
+$('themeBtn').onclick = () => {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem('theme', next);
+  paintThemeBtn();
+};
+paintThemeBtn();
 
 function openPreview(num, tab) {
   const r = byNum(num);

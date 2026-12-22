@@ -6,9 +6,9 @@ It is read-only. It reads the files career-ops already writes and never changes 
 
 ![Dashboard with stage counts, the job list and email reply badges](screenshots/dashboard.png)
 
-| Evaluation panel | Settings | Dark theme | Phone |
+| Evaluation panel | Settings | Light theme | Phone |
 |---|---|---|---|
-| ![Evaluation rendered as score, strengths, gaps and requirement match](screenshots/evaluation.png) | ![Settings panel showing job boards, title filter and search sources](screenshots/settings.png) | ![The dashboard in dark mode](screenshots/dashboard-dark.png) | ![The dashboard as cards on a phone](screenshots/phone.png) |
+| ![Evaluation rendered as score, strengths, gaps and requirement match](screenshots/evaluation.png) | ![Settings panel showing job boards, title filter and search sources](screenshots/settings.png) | ![The dashboard in light mode](screenshots/dashboard-light.png) | ![The dashboard as cards on a phone](screenshots/phone.png) |
 
 *Screenshots use made-up demo data.*
 
@@ -92,7 +92,7 @@ Each run adds entries with these optional fields, which the dashboard uses for t
 
 ## Design
 
-The page is styled like a newspaper's listings page: newsprint and ink, serif headlines, figures in monospace, and one red accent for what is live or selected. It follows your system's light or dark setting. A few motion ideas come from [React Bits](https://reactbits.dev): figures that count up, a cursor spotlight on the stage counts, new activity sliding in, and a paper grain. They are rewritten in plain CSS and JavaScript, so no React Bits code is included, and the dashboard stays free of dependencies. All motion is off when your system asks for reduced motion.
+The page is styled like a newspaper's listings page: newsprint and ink, serif headlines, figures in monospace, and one red accent for what is live or selected. It opens in dark mode; the sun button in the header switches to light, and the page remembers your choice. A few motion ideas come from [React Bits](https://reactbits.dev): figures that count up, a cursor spotlight on the stage counts, new activity sliding in, and a paper grain. They are rewritten in plain CSS and JavaScript, so no React Bits code is included, and the dashboard stays free of dependencies. All motion is off when your system asks for reduced motion.
 
 ## Security
 
