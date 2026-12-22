@@ -1,0 +1,57 @@
+[
+  {
+    "message_id": "gmail:demo1",
+    "from": "Mira Lang <mira@northwind.example>",
+    "subject": "Next steps: technical interview",
+    "body_snippet": "Demo email.",
+    "signal": "interview_invite",
+    "date": "2026-12-18T09:12:00Z",
+    "company": "Northwind Robotics",
+    "tracker_num": 12,
+    "gmail_link": "https://mail.google.com/mail/u/0/#all/demo1"
+  },
+  {
+    "message_id": "gmail:demo2",
+    "from": "Vantor Careers <careers@vantor.example>",
+    "subject": "Your application at Vantor Energy",
+    "body_snippet": "Demo email.",
+    "signal": "rejection",
+    "date": "2026-12-17T15:40:00Z",
+    "company": "Vantor Energy",
+    "tracker_num": 19,
+    "gmail_link": "https://mail.google.com/mail/u/0/#all/demo2"
+  },
+  {
+    "message_id": "gmail:demo3",
+    "from": "Jon Pike <jon@larch.example>",
+    "subject": "Quick question about your availability",
+    "body_snippet": "Demo email.",
+    "signal": "need_action",
+    "date": "2026-12-16T11:05:00Z",
+    "company": "Larch Health",
+    "tracker_num": 17,
+    "gmail_link": "https://mail.google.com/mail/u/0/#all/demo3"
+  },
+  {
+    "message_id": "gmail:demo4",
+    "from": "Bluefin <no-reply@bluefin.example>",
+    "subject": "Thanks for applying to Bluefin",
+    "body_snippet": "Demo email.",
+    "signal": "auto_confirmation",
+    "date": "2026-12-10T18:22:00Z",
+    "company": "Bluefin Payments",
+    "tracker_num": 14,
+    "gmail_link": "https://mail.google.com/mail/u/0/#all/demo4"
+  },
+  {
+    "message_id": "gmail:demo5",
+    "from": "Kestrel <no-reply@kestrel.example>",
+    "subject": "We received your application",
+    "body_snippet": "Demo email.",
+    "signal": "auto_confirmation",
+    "date": "2026-12-10T18:30:00Z",
+    "company": "Kestrel Analytics",
+    "tracker_num": 15,
+    "gmail_link": "https://mail.google.com/mail/u/0/#all/demo5"
+  }
+]

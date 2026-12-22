@@ -1,0 +1,35 @@
+title_filter:
+  positive: ["Frontend", "Full Stack", "React", "TypeScript"]
+  negative: ["Intern", "Principal", "PHP"]
+  seniority_boost: ["Senior", "Lead"]
+location_filter:
+  always_allow: ["Remote"]
+  allow: ["Germany", "Netherlands", "Berlin", "Amsterdam"]
+job_boards:
+  - name: Arbeitnow
+    provider: arbeitnow
+    enabled: true
+    notes: "EU board, many English-speaking roles"
+  - name: Remotive — software dev
+    provider: remotive
+    enabled: true
+  - name: Himalayas
+    provider: himalayas
+    enabled: false
+search_queries:
+  - name: Berlin startups — frontend
+    query: 'site:berlinstartupjobs.com ("Frontend" OR "React")'
+    enabled: true
+  - name: Ashby — full stack Netherlands
+    query: 'site:jobs.ashbyhq.com "Full Stack" Amsterdam'
+    enabled: false
+tracked_companies:
+  - name: Northwind Robotics
+    careers_url: https://jobs.example.com/northwind-robotics
+    enabled: true
+  - name: Bluefin Payments
+    careers_url: https://jobs.example.com/bluefin-payments
+    enabled: true
+  - name: Orrery Labs
+    careers_url: https://jobs.example.com/orrery-labs
+    enabled: false

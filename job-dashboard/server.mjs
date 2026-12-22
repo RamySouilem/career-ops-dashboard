@@ -12,11 +12,15 @@ import { fileURLToPath } from 'node:url';
 import { getCareerOpsRoot, resolveTrackerPath } from '../path-resolver.mjs';
 import { resolveColumns, parseTrackerRow, parseScore } from '../tracker-parse.mjs';
 import { loadCanonicalStates, resolveCanonicalState, stripStatusDecoration } from '../tracker-utils.mjs';
-import { analyzeFromContent, loadFollowupsEnabled } from '../followup-cadence.mjs';
 import { load as loadYaml } from 'js-yaml';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+// --demo shows made-up sample data, so you can try the dashboard before setting anything up.
+const DEMO = process.argv.includes('--demo');
+if (DEMO) { process.env.CAREER_OPS_ROOT = join(HERE, 'demo'); delete process.env.CAREER_OPS_DATA_DIR; delete process.env.CAREER_OPS_TRACKER; }
 const ROOT = getCareerOpsRoot();
+// Imported here, after --demo picks the data folder: the module reads it on load.
+const { analyzeFromContent, loadFollowupsEnabled } = await import('../followup-cadence.mjs');
 const PORT = Number(process.env.PORT) || 4321;
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 const STATES = loadCanonicalStates(join(HERE, '..', 'templates', 'states.yml'));
@@ -142,6 +146,43 @@ function readJson(req, limit = 4096) {
   });
 }
 
+// When email was last checked. The email task writes data/email-check.json after each
+// run; older setups only have the replies file, whose time is the last new reply.
+function emailStatus() {
+  const checked = (() => { try { return JSON.parse(read(join(ROOT, 'data', 'email-check.json')) || 'null')?.checked_at; } catch { return null; } })();
+  if (checked && !Number.isNaN(Date.parse(checked))) return { at: Date.parse(checked), kind: 'check' };
+  const replies = join(ROOT, 'data', 'reply-candidates.json');
+  return existsSync(replies) ? { at: statSync(replies).mtimeMs, kind: 'reply' } : null;
+}
+
+// First-run checklist, from career-ops' own setup check (doctor.mjs), so the two never disagree.
+let setupCache = null;
+function doctor() {
+  return new Promise((done) => execFile(process.execPath, [join(HERE, '..', 'doctor.mjs'), '--json'],
+    { cwd: join(HERE, '..'), env: { ...process.env, CAREER_OPS_ROOT: ROOT }, timeout: 20000, maxBuffer: 4e6 },
+    (err, stdout) => { try { done(JSON.parse(stdout)); } catch { done(null); } }));
+}
+async function setup() {
+  if (setupCache && Date.now() - setupCache.at < 15000) return setupCache.value;
+  const d = await doctor();
+  const missing = new Set(d?.missing || []);
+  const unpersonalized = (d?.unpersonalized || []).filter((u) => u && u.path);
+  const ready = (p) => (d ? !missing.has(p) : existsSync(join(ROOT, p))) && !unpersonalized.some((u) => u.path === p);
+  const value = {
+    demo: DEMO,
+    steps: [
+      { key: 'cv', done: ready('cv.md') },
+      { key: 'profile', done: ready('config/profile.yml') && ready('modes/_profile.md') },
+      { key: 'boards', done: ready('portals.yml') },
+      { key: 'first', done: existsSync(resolveTrackerPath(ROOT)) && state().rows.length > 0 },
+      { key: 'email', done: Boolean(emailStatus()) },
+    ],
+    unpersonalized: unpersonalized.map((u) => ({ path: u.path, impact: u.impact || '' })),
+  };
+  setupCache = { at: Date.now(), value };
+  return value;
+}
+
 function state() {
   const trackerPath = resolveTrackerPath(ROOT);
   const lines = (read(trackerPath) || '').split(/\r?\n/);
@@ -182,7 +223,7 @@ function state() {
   const found = existsSync(trackerPath);
   return { rows, log: statusLog(trackerPath).map((e) => ({ ...e, to: canonicalStatus(e.to) })), replies: reps,
     updated: found ? statSync(trackerPath).mtimeMs : 0, tracker: found ? null : trackerPath,
-    followups: found ? dueFollowups(trackerPath) : [], states: STATES.map((s) => s.label) };
+    followups: found ? dueFollowups(trackerPath) : [], states: STATES.map((s) => s.label), email: emailStatus(), demo: DEMO };
 }
 
 // Evaluation report → { title, meta: {Score, URL, …}, summary: Machine Summary YAML, body: remaining markdown }
@@ -230,6 +271,7 @@ function settings() {
     skills: cv?.match(/^##[^\n]*skill[^\n]*\n([\s\S]*?)(?=^## |$(?![\s\S]))/im)?.[1]?.trim() || null,
     rules: read(join(ROOT, SETTINGS_FILES.rules)),
     custom: read(join(ROOT, SETTINGS_FILES.custom)),
+    emailPrompt: read(join(HERE, 'gmail-check.example.md'))?.split(/^---$/m).slice(1).join('---').trim() || null,
   };
 }
 
@@ -250,6 +292,9 @@ createServer((req, res) => {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       return res.end(JSON.stringify(state()));
     }
+    if (url.pathname === '/api/setup') {
+      return setup().then((v) => { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)); });
+    }
     if (url.pathname === '/api/settings') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       return res.end(JSON.stringify(settings()));
@@ -265,6 +310,7 @@ createServer((req, res) => {
       // Same-origin JSON only, so no other site can change your tracker.
       const origin = req.headers.origin;
       if (!origin || !HOSTS.has(origin.replace(/^http:\/\//, '')) || !String(req.headers['content-type']).startsWith('application/json')) { res.writeHead(403); return res.end(); }
+      if (DEMO) { res.writeHead(403, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: false, message: 'this is the demo, so status changes are off' })); }
       return readJson(req).then(async (b) => {
         const labels = STATES.map((s) => s.label);
         const num = Number(b.num);
@@ -312,6 +358,12 @@ createServer((req, res) => {
   .listen(PORT, '127.0.0.1', () => {
     const tracker = resolveTrackerPath(ROOT);
     console.log(`Job dashboard: http://localhost:${PORT}`);
-    console.log(`Data folder:   ${ROOT}`);
+    console.log(DEMO ? 'Demo mode: made-up sample data. Run without --demo to see your own.' : `Data folder:   ${ROOT}`);
     if (!existsSync(tracker)) console.log(`No tracker yet at ${tracker}. Jobs show up once career-ops evaluates its first one.`);
+    // Open the page, unless asked not to (--no-open, or NO_OPEN / CI set)
+    if (process.argv.includes('--no-open') || process.env.NO_OPEN || process.env.CI) return;
+    const url = `http://localhost:${PORT}`;
+    const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '""', url]]
+      : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+    try { spawn(cmd, args, { stdio: 'ignore', detached: true, windowsVerbatimArguments: process.platform === 'win32' }).on('error', () => {}).unref(); } catch { /* no browser to open */ }
   });

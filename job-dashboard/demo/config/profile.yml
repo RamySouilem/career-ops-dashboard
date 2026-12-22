@@ -1,0 +1,24 @@
+candidate:
+  full_name: "Alex Example"
+  email: "alex@example.com"
+target_roles:
+  primary: ["Frontend Engineer (React / TypeScript)", "Full Stack Engineer (Node.js)"]
+  archetypes:
+    - name: "Product frontend engineer"
+      level: "Mid–Senior"
+      fit: "primary"
+    - name: "Full stack generalist"
+      level: "Mid"
+      fit: "secondary"
+location:
+  country: "Netherlands"
+  open_to: ["Remote (EU)", "Berlin", "Amsterdam"]
+  visa_status: "EU citizen"
+compensation:
+  target_range: "€65,000–80,000"
+  minimum: "€58,000"
+language:
+  output: en
+auto_pdf_score_threshold: 4.0
+application_answers:
+  notice_period: "1 month"

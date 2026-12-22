@@ -12,19 +12,32 @@ It reads the files career-ops already writes. The one thing it changes is a job'
 
 *Screenshots use made-up demo data.*
 
+## Try it first
+
+See it with made-up sample data before setting anything up:
+
+```bash
+npm install
+npm run jobs:demo
+```
+
+Your browser opens on the demo. Status changes are switched off there.
+
 ## Start it
 
-Run `npm install` once if you haven't, then from the career-ops folder:
+From the career-ops folder:
 
 ```bash
 npm run jobs:dashboard
 ```
 
-Then open http://localhost:4321. `node job-dashboard/server.mjs` does the same thing. When it starts, it prints the data folder it reads, so you can check it found your files.
+Or double-click a launcher in `job-dashboard/`: `start-dashboard.cmd` on Windows, `start-dashboard.command` on macOS (the first time, right-click it and choose Open). Both install the dependencies if they are missing.
+
+Your browser opens http://localhost:4321 on its own. Add `--no-open` (`npm run jobs:dashboard -- --no-open`), or set `NO_OPEN=1`, to skip that. `node job-dashboard/server.mjs` does the same thing. When it starts, it prints the data folder it reads, so you can check it found your files.
 
 To use another port, set `PORT` (`PORT=4322 npm run jobs:dashboard` on macOS and Linux, `$env:PORT=4322; npm run jobs:dashboard` in PowerShell). It listens on 127.0.0.1 only. It works on Windows, macOS and Linux with the Node.js version career-ops needs.
 
-A fresh install with no jobs yet shows an empty dashboard with a hint. Jobs appear as soon as career-ops evaluates its first posting.
+A fresh install shows a **Get started** checklist: add your CV, say what you're looking for, pick where to search, evaluate your first job, and link your email. Each step ticks itself off once career-ops creates the file, using career-ops' own setup check (`doctor.mjs`), and each has the command to copy into your AI tool. Once there are jobs, a three-step tour points out Today, Settings and the job panel, once.
 
 ## What it shows
 
@@ -52,6 +65,8 @@ It follows the same data root as the rest of career-ops (`CAREER_OPS_ROOT`, `CAR
 ## Link your email (optional)
 
 The dashboard reads replies from `data/reply-candidates.json`, the same file `reply-watch.mjs` and `paste-reply.mjs` use. The dashboard itself never touches your mailbox: an agent with read access to your email fills that file, and the page picks the changes up within 5 seconds. Pick one of these setups.
+
+The dashboard's **Settings → Email** tab has these steps too, a button to copy the prompt, and the time of the last check.
 
 ### A. Gmail with the Claude desktop app (recommended)
 
@@ -91,6 +106,8 @@ Each run adds entries with these optional fields, which the dashboard uses for t
   "feedback_request": "sent"
 }
 ```
+
+The prompt also writes `data/email-check.json` (`{"checked_at": "<ISO time>"}`) after every run, so the dashboard can show when email was last checked. Without it, the dashboard shows the time of the last new reply.
 
 `signal` is one of `interview_invite`, `offer`, `rejection`, `need_action`, `responded` or `auto_confirmation`.
 

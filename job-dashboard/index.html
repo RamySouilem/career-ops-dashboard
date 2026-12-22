@@ -94,6 +94,34 @@
   @media (max-width: 900px) { .tgroups { grid-template-columns: 1fr; gap: 14px; } }
   @media (max-width: 760px) { .today { margin-left: 14px; margin-right: 14px; } }
 
+  /* Get started */
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0 28px; }
+  .steps li { display: flex; gap: 12px; border-top: 1px solid var(--rule); padding: 10px 0 14px; min-width: 0; }
+  .steps b { font: 600 15px/1.3 var(--serif); }
+  .steps p { margin: 4px 0 8px; color: var(--muted); font-size: 13px; }
+  .stepn { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid var(--rule); border-radius: 50%; font: 500 12px/1 var(--mono); color: var(--muted); }
+  .steps .next .stepn { border-color: var(--accent); color: var(--accent); }
+  .steps .done b { color: var(--muted); font-weight: 500; }
+  .steps .done .stepn { border-color: var(--good); color: var(--good); }
+  .steps .done .stepn .ico { width: 13px; height: 13px; }
+  .warnline { color: var(--warn); }
+  .cmd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+  .cmd code { background: var(--chip); padding: 4px 7px; border-radius: var(--radius); font-size: 12px; overflow-wrap: anywhere; }
+  .cmd .hbtn { padding: 5px 10px; font-size: 12.5px; }
+  .setup .thead .tmore { margin-left: auto; }
+  pre.prompt { white-space: pre-wrap; font: 12px/1.5 var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; max-height: 360px; overflow: auto; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* First-visit tour */
+  .tour { position: absolute; z-index: 40; width: min(320px, calc(100vw - 24px)); background: var(--panel); color: var(--text); border: 1px solid var(--rule); border-radius: var(--radius); padding: 12px 14px; box-shadow: 0 10px 30px var(--shade); animation: toast-in .2s ease-out; }
+  .tour b { font: 600 15px/1.3 var(--serif); }
+  .tour p { margin: 4px 0 10px; color: var(--muted); font-size: 13px; }
+  .tour div { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--muted); }
+  .tour div span { margin-right: auto; font-family: var(--mono); }
+  .tour .hbtn { padding: 5px 12px; }
+  .tour-on { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--radius); }
+  @media (prefers-reduced-motion: reduce) { .tour { animation: none; } }
+
   /* Status change in the job panel */
   .dstatus { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; }
   .dstatus label { color: var(--muted); }
@@ -287,6 +315,7 @@
 </header>
 
 <div class="tiles" id="tiles" role="group" aria-label="Filter by stage"></div>
+<section class="today setup" id="setup" aria-label="Get started" hidden></section>
 <div class="today" id="today" aria-label="What needs you today"></div>
 
 <main>
@@ -339,6 +368,7 @@ const ICON = {
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
   half: '<circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
@@ -615,7 +645,7 @@ async function reveal(path, label) {
 }
 
 // Settings panel: the user-layer files that steer scans and scoring, read-only.
-const SET_TABS = [['search', 'Job search'], ['profile', 'Profile'], ['skills', 'Skills'], ['rules', 'Scoring rules']];
+const SET_TABS = [['search', 'Job search'], ['profile', 'Profile'], ['skills', 'Skills'], ['rules', 'Scoring rules'], ['email', 'Email']];
 const human = (k) => String(k).replace(/_/g, ' ').replace(/\b(pdf|cv|url|api)\b/gi, (m) => m.toUpperCase()).replace(/^\w/, (c) => c.toUpperCase());
 function yv(v) {
   if (v == null || v === '') return '<span class="empty">Not set</span>';
@@ -689,13 +719,14 @@ async function showSettings() {
       settingsData = await res.json();
     }
     const s = settingsData;
-    body.innerHTML = `<div class="doc md">${{ search: settingsSearch, profile: settingsProfile, skills: settingsSkills, rules: settingsRules }[tab](s)}</div>`;
+    body.innerHTML = `<div class="doc md">${{ search: settingsSearch, profile: settingsProfile, skills: settingsSkills, rules: settingsRules, email: settingsEmail }[tab](s)}</div>`;
+    body.querySelectorAll('[data-copy-prompt]').forEach((b) => b.onclick = () => copy(s.emailPrompt));
     body.querySelectorAll('[data-reveal]').forEach((a) => a.onclick = (e) => { e.preventDefault(); reveal(a.dataset.reveal, a.dataset.reveal); });
     body.scrollTop = 0;
   } catch { body.innerHTML = '<div class="doc"><p class="empty">Could not load your settings.</p></div>'; }
 }
-function openSettings() {
-  preview = { settings: true, tab: 'search' };
+function openSettings(tab) {
+  preview = { settings: true, tab: typeof tab === 'string' ? tab : 'search' };
   settingsData = null; // re-read the files each time the panel opens
   $('dtitle').textContent = 'Settings that shape your results';
   $('drole').textContent = 'Read from your career-ops files. Nothing here changes them.';
@@ -705,7 +736,7 @@ function openSettings() {
   showSettings();
   $('dclose').focus();
 }
-$('settingsBtn').onclick = openSettings;
+$('settingsBtn').onclick = () => openSettings();
 
 // Dark is the default; the choice is remembered in this browser.
 function paintThemeBtn() {
@@ -770,12 +801,13 @@ function renderReplies() {
           <div>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer" title="Open in Gmail">${esc(m.subject || '(no subject)')}</a>` : esc(m.subject || '')}</div>
           <div class="when">${esc(String(m.date || '').slice(0, 16).replace('T', ' '))}${r ? ` · ${esc(r.role)}` : ''}</div>${FEEDBACK[m.feedback_request] ? `<div class="when">${FEEDBACK[m.feedback_request]}</div>` : ''}</li>`;
       }).join('')}</ul>`
-    : '<p class="empty">No replies yet. To see answers from companies here, link your email: see “Link your email” in job-dashboard/README.md.</p>';
+    : '<p class="empty">No replies yet. To see answers from companies here, <a href="#" data-email-help>link your email</a>.</p>';
+  $('replies').querySelector('[data-email-help]')?.addEventListener('click', (e) => { e.preventDefault(); openSettings('email'); });
 }
 
 function renderDateline() {
   const live = data.rows.filter((r) => !['SKIP', 'Discarded'].includes(r.status)).length;
-  $('dateline').textContent = `${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${live} ${live === 1 ? 'listing' : 'listings'}`;
+  $('dateline').textContent = `${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${live} ${live === 1 ? 'listing' : 'listings'}${data.demo ? ' · demo data' : ''}`;
 }
 function render() {
   renderDateline(); renderTiles(); renderToday(); renderRows(); renderFeed(); renderReplies();
@@ -814,12 +846,14 @@ async function load() {
     const text = await res.text();
     const dot = $('dot'); dot.classList.remove('off', 'tick'); void dot.offsetWidth; dot.classList.add('tick');
     if (text === dataJson) {
-      $('updated').textContent = `Live · checked ${new Date().toLocaleTimeString()}`;
+      $('updated').textContent = `Live · checked ${new Date().toLocaleTimeString()} · ${emailLine(data.email)}`;
+      loadSetup();
       return;
     }
     prev = data; data = JSON.parse(text); dataJson = text; diff(); render();
     $('dot').classList.remove('off');
-    $('updated').textContent = data.updated ? `Live · tracker changed ${new Date(data.updated).toLocaleString()}` : 'Live · no tracker yet';
+    $('updated').textContent = `${data.updated ? `Live · tracker changed ${new Date(data.updated).toLocaleString()}` : 'Live · no tracker yet'} · ${emailLine(data.email)}`;
+    loadSetup(!prev || prev.rows.length !== data.rows.length);
   } catch {
     $('dot').classList.add('off');
     $('updated').textContent = 'Offline: is the dashboard server running?';
@@ -896,6 +930,115 @@ async function postStatus(body, doneMsg) {
     await load();
     return true;
   } catch { selfChanges.delete(body.num); toast('Could not reach the dashboard server.'); return false; }
+}
+
+// Getting started: five steps that tick themselves off as career-ops creates each file.
+const SETUP = {
+  cv: ['Add your CV', 'Open your AI coding tool in the career-ops folder and run the command below. It asks for your CV and saves it as <code>cv.md</code>.', '/career-ops'],
+  profile: ['Say what you\'re looking for', 'Target roles, locations, salary and deal-breakers. Setup asks for them, and every score is measured against them.', 'Set up my career-ops profile'],
+  boards: ['Pick where to search', 'The job boards and companies career-ops scans, kept in <code>portals.yml</code>.', 'Set up my job boards in portals.yml'],
+  first: ['Evaluate your first job', 'Paste a job posting link into your AI tool. career-ops scores it and it appears here within seconds.', '/career-ops scan'],
+  email: ['Link your email', 'Optional. Replies from companies then show up on each job.', null],
+};
+let setupData = null, setupAt = 0;
+async function loadSetup(force) {
+  if (!force && Date.now() - setupAt < 30000) return;
+  setupAt = Date.now();
+  try { const res = await fetch('/api/setup', { cache: 'no-store' }); if (res.ok) { setupData = await res.json(); renderSetup(); maybeTour(); } } catch { /* server offline: the live line says so */ }
+}
+const setupOpen = () => setupData && !setupData.demo && setupData.steps.some((s) => !s.done && s.key !== 'email') && localStorage.getItem('setupHidden') !== '1';
+function renderSetup() {
+  const el = $('setup');
+  if (!setupOpen()) { el.hidden = true; return; }
+  const steps = setupData.steps, done = steps.filter((s) => s.done).length;
+  const next = steps.find((s) => !s.done)?.key;
+  const notes = Object.fromEntries((setupData.unpersonalized || []).map((u) => [u.path, u.impact]));
+  const why = { profile: notes['config/profile.yml'] || notes['modes/_profile.md'], boards: notes['portals.yml'], cv: notes['cv.md'] };
+  el.hidden = false;
+  el.innerHTML = `<div class="thead"><h2>Get started</h2><span class="count">${done} of ${steps.length} done</span>
+      <button type="button" class="tmore" id="setupHide">Hide</button></div>
+    <ol class="steps">${steps.map((s, i) => {
+      const [title, how, cmd] = SETUP[s.key];
+      return `<li class="${s.done ? 'done' : ''}${s.key === next ? ' next' : ''}">
+        <span class="stepn" aria-hidden="true">${s.done ? icon('check') : i + 1}</span>
+        <div><b>${title}</b><span class="vh">${s.done ? ' (done)' : ''}</span>
+        ${s.done ? '' : `<p>${how}${why[s.key] ? ` <span class="warnline">Still the template: ${esc(why[s.key])}.</span>` : ''}</p>
+        ${cmd ? `<div class="cmd"><code>${esc(cmd)}</code><button type="button" class="hbtn" data-copy="${esc(cmd)}">${icon('copy')}Copy</button></div>`
+          : `<button type="button" class="hbtn" data-email>Show me how</button>`}`}</div></li>`;
+    }).join('')}</ol>`;
+  $('setupHide').onclick = () => { localStorage.setItem('setupHidden', '1'); renderSetup(); toast('Setup hidden. Settings has the email steps if you need them.'); maybeTour(); };
+  el.querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => copy(b.dataset.copy));
+  el.querySelectorAll('[data-email]').forEach((b) => b.onclick = () => openSettings('email'));
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); toast('Copied'); }
+  catch { toast('Could not copy. Select the text and copy it yourself.'); }
+}
+
+// "3 hours ago", for the email check
+function ago(ms) {
+  const m = Math.round((Date.now() - ms) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} ${h === 1 ? 'hour' : 'hours'} ago`;
+  const d = Math.round(h / 24);
+  return `${d} ${d === 1 ? 'day' : 'days'} ago`;
+}
+const emailLine = (e) => data.demo ? 'sample email replies' : !e ? 'Email not linked' : e.kind === 'check' ? `email checked ${ago(e.at)}` : `last email reply ${ago(e.at)}`;
+
+function settingsEmail(s) {
+  const e = data.email;
+  const status = !e ? '<p class="empty">Not linked yet. Nothing has written <code>data/reply-candidates.json</code>.</p>'
+    : e.kind === 'check' ? `<p><b>Working.</b> Last checked ${ago(e.at)} (${new Date(e.at).toLocaleString()}).</p>`
+    : `<p><b>Linked.</b> The last new reply arrived ${ago(e.at)}. Add step 7 of the prompt below to your task to see when each check runs.</p>`;
+  return tip('The dashboard never opens your mailbox. An AI agent with read access to your email checks it on a schedule and writes what it finds to <code>data/reply-candidates.json</code>. The page picks that up within seconds.',
+    'Replies then show as badges on each job, fill the Answer column in Today, and move the stage counts.')
+    + status
+    + `<h2>With the Claude desktop app and Gmail</h2><ol>
+      <li>In Claude, open <b>Settings → Connectors</b> and connect <b>Gmail</b>, with the account you apply from.</li>
+      <li>Copy the prompt below. In it, replace <code>&lt;Your name&gt;</code> with the name you sign emails with. Step 6 replies to rejections from roles rated 4.0 or higher to ask for feedback: delete it if you don't want any email sent for you.</li>
+      <li>In the desktop app, open the <b>Code</b> tab, then <b>Scheduled</b>, and add a task. Folder: your career-ops folder. Prompt: your edited copy. Schedule: daily at 09:00 and 18:00, or whatever suits you.</li>
+      <li>Click <b>Run now</b> once and allow the Gmail tools, so later runs don't stop to ask.</li></ol>`
+    + (s.emailPrompt ? `<div class="cmd"><span>The email check prompt</span><button type="button" class="hbtn" data-copy-prompt>${icon('copy')}Copy prompt</button></div>
+      <details class="sec"><summary><h2>Read the prompt</h2></summary><pre class="prompt">${esc(s.emailPrompt)}</pre></details>` : '')
+    + `<h2>Another AI tool</h2><p>Any agent that can read your mail works. Run the same prompt from the career-ops folder on a schedule, using your tool's headless mode.</p>
+      <h2>No mailbox access</h2><p>Paste a reply by hand with <code>node paste-reply.mjs</code>, then run the <code>reply-watch</code> mode to label it.</p>`;
+}
+
+// First-visit tour: three hints, once, after there are jobs to point at.
+const TOUR = [
+  ['#today', 'Start here each day', 'Replies to answer, follow-ups that are due, and jobs ready to send.'],
+  ['#settingsBtn', 'What shapes your results', 'The job boards, profile and skills that decide which jobs you see and how they score.'],
+  ['#rows tr[data-n]', 'Open a job', 'Read its evaluation, CV and cover letter, and change its status as things move.'],
+];
+let touring = false;
+function maybeTour() {
+  if (touring || localStorage.getItem('toured') || setupOpen() || preview || !data?.rows.length) return;
+  touring = true; tourStep(0);
+}
+function tourStep(i) {
+  document.querySelectorAll('.tour-on').forEach((n) => n.classList.remove('tour-on'));
+  $('tour')?.remove();
+  const step = TOUR[i];
+  const target = step && document.querySelector(step[0]);
+  if (!step || !target) { localStorage.setItem('toured', '1'); touring = false; return; }
+  target.classList.add('tour-on');
+  target.scrollIntoView({ block: 'nearest' });
+  const r = target.getBoundingClientRect();
+  const box = document.createElement('div');
+  box.id = 'tour'; box.className = 'tour'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-labelledby', 'tourT');
+  box.innerHTML = `<b id="tourT">${step[1]}</b><p>${step[2]}</p><div><span>${i + 1} of ${TOUR.length}</span>
+    <button type="button" class="tmore" id="tourSkip">Skip</button><button type="button" class="hbtn" id="tourNext">${i === TOUR.length - 1 ? 'Done' : 'Next'}</button></div>`;
+  document.body.append(box);
+  const w = box.offsetWidth;
+  box.style.left = `${Math.max(12, Math.min(r.left + scrollX, scrollX + innerWidth - w - 12))}px`;
+  box.style.top = `${r.bottom + scrollY + 10}px`;
+  const end = () => tourStep(TOUR.length);
+  $('tourNext').onclick = () => tourStep(i + 1);
+  $('tourSkip').onclick = end;
+  box.onkeydown = (e) => { if (e.key === 'Escape') end(); };
+  $('tourNext').focus({ preventScroll: true });
 }
 
 // Remembered view: filter, sort, search and "show skipped" survive a reload.
