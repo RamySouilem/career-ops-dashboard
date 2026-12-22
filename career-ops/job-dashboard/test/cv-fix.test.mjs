@@ -93,6 +93,9 @@ test('a CV over the page limit loses the fewest bullets, longest lists first', a
   assert.equal(one.dropped, 6, 'down to one bullet a list when two a list is still too long');
   assert.deepEqual(await fitToPages(html, 0, 'a4', pages), { html, dropped: 0 }, 'gives up, unchanged, when even that does not fit');
   assert.equal(dropBullets(html, 8, 1), null, 'never an empty list');
+  // Two pages allowed, one preferred: a light trim when it gets to one page, else two pages as written
+  assert.equal((await fitToPages(html, 2, 'a4', async (h) => Math.ceil((h.match(/<li>/g) || []).length / 6), { prefer: 1 })).dropped, 4);
+  assert.deepEqual(await fitToPages(html, 3, 'a4', pages, { prefer: 1 }), { html, dropped: 0 }, 'no heavy trim just to reach the preferred length');
 });
 
 test('a degree, school or employer cv.md words differently gets cv.md\'s words back', async () => {

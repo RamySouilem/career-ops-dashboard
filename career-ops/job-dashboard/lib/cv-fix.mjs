@@ -48,7 +48,9 @@ function setRunNote(extra = '') {
   const text = read(PROFILE());
   if (text === null) return false; // no _profile.md: the web app has nowhere to read notes from
   const pages = maxPages();
-  const fit = `- The CV must fit in ${pages} page${pages > 1 ? 's' : ''} (cv.max_pages in config/profile.yml); career-ops will not make a longer PDF. Pick the roles, bullets and projects that matter most for this job and leave the rest out.`;
+  const fit = pages > 1
+    ? `- Aim for one page: pick the roles, bullets and projects that matter most for this job and leave the rest out. Go up to ${pages} pages (cv.max_pages in config/profile.yml) only when one page would leave out something this job needs; career-ops will not make a longer PDF.`
+    : '- The CV must fit in 1 page (cv.max_pages in config/profile.yml); career-ops will not make a longer PDF. Pick the roles, bullets and projects that matter most for this job and leave the rest out.';
   const note = `${OURS[0]}\n${RULE}\n${fit}${extra ? `\n\n${extra}` : ''}\n${OURS[1]}`;
   const end = text.indexOf(NOTES[1]);
   const out = text.includes(NOTES[0]) && end > text.indexOf(NOTES[0])
@@ -217,7 +219,7 @@ export async function repairAndRender(num, file, firstResult) {
   }
   if (!result || result.verdict === 'block') return { ok: false, left: findings(result) };
   const format = /max-width:\s*8\.5in/.test(html) ? 'letter' : 'a4'; // the template's page width, set from the format
-  const fit = await fitToPages(html, maxPages(), format);
+  const fit = await fitToPages(html, maxPages(), format, undefined, { prefer: 1 });
   html = fit.html;
   const [{ resolvePdfPaths }, { renderAndMarkPdf }] = await Promise.all([webLib('pdf-paths.mjs'), webLib('pdf-render.mjs')]);
   const found = resolvePdfPaths(String(num), new Date().toISOString().slice(0, 10), ROOT, findReport);
@@ -273,9 +275,16 @@ async function pageCount(html, format) {
   }
 }
 
-/** Fewest bullets left out so the CV fits in pages: two kept per list if that is enough, else one. */
-export async function fitToPages(html, pages, format, count = pageCount) {
-  if ((await count(html, format)) <= pages) return { html, dropped: 0 };
+/** Fewest bullets left out so the CV fits in pages: two kept per list if that is enough, else one.
+ *  With prefer (fewer than pages), a light trim to that many pages is tried first. */
+export async function fitToPages(html, pages, format, count = pageCount, { prefer = pages } = {}) {
+  const now = await count(html, format);
+  // One page when a light trim (two bullets kept in each list) gets there; else up to the limit
+  if (prefer < pages && now > prefer) {
+    const light = await fitWithFloor(html, prefer, format, count, 2);
+    if (light.dropped) return light;
+  }
+  if (now <= pages) return { html, dropped: 0 };
   for (const min of [2, 1]) {
     const fit = await fitWithFloor(html, pages, format, count, min);
     if (fit.dropped) return fit;

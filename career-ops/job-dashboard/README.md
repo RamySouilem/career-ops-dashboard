@@ -158,7 +158,7 @@ career-ops makes a CV's PDF only if its fact check (`verify-cv-facts.mjs`) can m
 
 1. While the run lasts, it adds a note to the web app's notes block in `modes/_profile.md`: keep cv.md's wording (skills written exactly as cv.md writes them, the same opening verbs, no new figures) and fit the page limit. The note is removed when the run ends, even if it fails.
 2. If career-ops still stops the PDF, the AI gets one more try, told exactly which lines the fact check flagged, or that the CV ran long.
-3. If that fails too, the dashboard edits the CV the AI wrote, only ever toward `cv.md`: a flagged bullet gets cv.md's own line back, anything else flagged is left out, and if it is still too long, the last bullets of the longest lists are left out (two kept in each list if that is enough, otherwise one) until career-ops' own renderer says it fits. The fact check then runs again and the web app's own code makes the PDF.
+3. If that fails too, the dashboard edits the CV the AI wrote, only ever toward `cv.md`: a flagged bullet gets cv.md's own line back, anything else flagged is left out, and the last bullets of the longest lists are left out until career-ops' own renderer says it fits: with `cv.max_pages` above 1, it first tries for one page while keeping two bullets in each list, and otherwise keeps the longer CV if it is within the limit; at the limit it keeps two bullets a list if that is enough, otherwise one. The fact check then runs again and the web app's own code makes the PDF.
 
 If none of that works, the job card says which lines the check could not match, or where the over-length draft is.
 
