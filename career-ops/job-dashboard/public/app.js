@@ -104,6 +104,9 @@ function renderRows() {
   let rows = data.rows.filter((r) =>
     (tf ? tf(r) : showSkipped || !['SKIP', 'Discarded'].includes(r.status)) &&
     (!q || `${r.company} ${r.role} ${r.notes}`.toLowerCase().includes(q)));
+  // The map counts what the other filters let through, then narrows the list itself (map.js)
+  window.jobMap?.render(rows);
+  if (window.jobMap) rows = rows.filter((r) => jobMap.match(r));
   const cmp = {
     status: (a, b) => rank(a) - rank(b) || (b.score || 0) - (a.score || 0),
     score: (a, b) => (a.score || 0) - (b.score || 0),
@@ -257,6 +260,7 @@ async function showTab() {
   $('dtabs').querySelectorAll('button').forEach((b) => b.onclick = () => { preview.tab = b.dataset.tab; showTab(); });
   const body = $('dbody');
   const p = r[tab];
+  const left = () => preview?.num !== r.num || preview.tab !== tab;
   if (!p) { body.innerHTML = '<div class="doc"><p class="empty">Not available for this job.</p></div>'; return; }
   if (p.endsWith('.pdf')) { body.innerHTML = `<iframe src="${file(p)}#view=FitH" title="${esc(tab)}"></iframe>`; return; }
   body.innerHTML = '<div class="doc"><p class="empty">Loading…</p></div>';
@@ -264,14 +268,18 @@ async function showTab() {
     if (tab === 'report') {
       const res = await fetch(`/api/report?p=${encodeURIComponent(p)}`);
       if (!res.ok) throw new Error();
-      body.innerHTML = renderReport(await res.json(), r);
+      const html = renderReport(await res.json(), r);
+      if (left()) return;
+      body.innerHTML = html;
     } else {
       const res = await fetch(file(p));
       if (!res.ok) throw new Error();
-      body.innerHTML = `<div class="doc md">${md(await res.text())}</div>`;
+      const html = `<div class="doc md">${md(await res.text())}</div>`;
+      if (left()) return;
+      body.innerHTML = html;
     }
     body.scrollTop = 0;
-  } catch { body.innerHTML = '<div class="doc"><p class="empty">Could not load this file.</p></div>'; }
+  } catch { if (!left()) body.innerHTML = '<div class="doc"><p class="empty">Could not load this file.</p></div>'; }
 }
 
 // Opens the file manager with the file selected (for a job: its CV, with the cover letter next to it)
@@ -544,6 +552,7 @@ document.querySelectorAll('th[data-k] button').forEach((btn) => btn.onclick = ()
 });
 $('q').oninput = () => { saveView(); renderRows(); };
 $('showSkipped').onchange = () => { saveView(); renderRows(); };
+if (window.jobMap) jobMap.onchange = () => { saveView(); renderRows(); };
 // Today: jobs that need you now. Follow-ups due come from career-ops' cadence rules
 // (followup-cadence.mjs), replies from the email check, ready jobs from the tracker.
 const OPEN_STAGES = ['Evaluated', 'Speculative', 'Applied', 'Responded'];
@@ -750,7 +759,7 @@ $('staleGo').onclick = async () => {
 
 // Remembered view: filter, sort, search and "show skipped" survive a reload.
 function saveView() {
-  localStorage.setItem('view', JSON.stringify({ sortKey, sortDir, tileFilter, q: $('q').value, skipped: $('showSkipped').checked }));
+  localStorage.setItem('view', JSON.stringify({ sortKey, sortDir, tileFilter, q: $('q').value, skipped: $('showSkipped').checked, map: window.jobMap?.saved() }));
 }
 try {
   const v = JSON.parse(localStorage.getItem('view') || '{}');
@@ -758,6 +767,7 @@ try {
   tileFilter = v.tileFilter || null;
   $('q').value = v.q || '';
   $('showSkipped').checked = Boolean(v.skipped);
+  window.jobMap?.restore(v.map);
 } catch { /* first visit */ }
 
 // "/" jumps to search, as on most sites.
@@ -829,7 +839,8 @@ async function startJob(path, body, what) {
 const took = (j) => { const s = Math.max(0, Math.round(((j.endedAt || Date.now()) - j.startedAt) / 1000)); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`; };
 function renderWork() {
   const el = $('work');
-  if (!job || (job.state !== 'running' && localStorage.getItem('workSeen') === String(job.id))) { el.hidden = true; return; }
+  renderRun(job); // "Find, rate and apply" has a panel of its own
+  if (!job || job.kind === 'auto' || (job.state !== 'running' && localStorage.getItem('workSeen') === String(job.id))) { el.hidden = true; return; }
   el.hidden = false;
   el.className = `work ${job.state === 'stopped' ? 'error' : job.state}`;
   const r = job.result || {};
@@ -859,7 +870,7 @@ function renderWork() {
     const w = b.dataset.w;
     if (w === 'stop') { b.disabled = true; try { await api('/api/job/stop', {}); } catch (e) { toast(`Could not stop: ${e.message}`); } pollJob(); return; }
     if (w === 'open') openPreview(Number(el.dataset.num), job.kind === 'pdf' ? 'cv' : 'report');
-    if (w === 'pool') openFind(true);
+    if (w === 'pool') openFind(true, job.meta?.places);
     if (w === 'cv') return openWizard(1);
     localStorage.setItem('workSeen', String(job.id)); renderWork();
   });
@@ -895,8 +906,15 @@ $('rateGo').onclick = async () => {
 };
 
 // Find new jobs: run the scanner, then pick from what it found (data/pipeline.md)
-let poolOffset = 0, poolTimer = null;
-function openFind(fresh) {
+// places: only these countries (country codes, from the map); none means everywhere you search
+let poolOffset = 0, poolTimer = null, findPlaces = [];
+function openFind(fresh, places = []) {
+  findPlaces = places;
+  const where = places.length ? jobMap.said(places) : '';
+  $('findT').textContent = where ? `Find new jobs in ${where}` : 'Find new jobs';
+  $('findPlace').hidden = !where; $('findAbout').hidden = Boolean(where);
+  $('findPlace').textContent = `Checking looks at the same job boards and companies as always, and keeps only postings that name ${where}. Remote jobs that don't name it are left out. Your search settings stay as they are. Nothing is rated yet: pick the ones worth a closer look.`;
+  $('scanGo').textContent = where ? `Check job boards for ${where}` : 'Check job boards now';
   $('poolNew').checked = Boolean(fresh);
   if (!$('findDlg').open) $('findDlg').showModal();
   loadPool();
@@ -905,7 +923,7 @@ async function loadPool(more) {
   if (!more) { poolOffset = 0; $('poolList').innerHTML = '<li><p class="empty">Loading…</p></li>'; }
   const q = $('poolQ').value.trim(), fresh = $('poolNew').checked;
   try {
-    const out = await api(`/api/pipeline?q=${encodeURIComponent(q)}&offset=${poolOffset}${fresh ? '&new=1' : ''}`);
+    const out = await api(`/api/pipeline?q=${encodeURIComponent(q)}&offset=${poolOffset}${fresh ? '&new=1' : ''}${findPlaces.length ? `&places=${findPlaces}` : ''}`);
     const html = out.items.map((i) => `<li><div><div class="co">${esc(i.company || 'Company not given')}</div>
       <div class="sub">${esc([i.title, i.location, i.posted && `posted ${i.posted}`].filter(Boolean).join(' · '))}</div></div>
       ${safeUrl(i.url) ? `<a class="tmore" href="${esc(i.url)}" target="_blank" rel="noopener">Posting</a>` : ''}
@@ -926,7 +944,7 @@ $('poolMore').onclick = () => loadPool(true);
 $('poolNew').onchange = () => loadPool();
 $('poolQ').oninput = () => { clearTimeout(poolTimer); poolTimer = setTimeout(() => loadPool(), 250); };
 $('scanGo').onclick = async () => {
-  if (await startJob('/api/find', {}, 'the check')) {
+  if (await startJob('/api/find', { places: findPlaces }, 'the check')) {
     $('findDlg').close();
     toast('Checking your job boards. Takes a few minutes.');
   }

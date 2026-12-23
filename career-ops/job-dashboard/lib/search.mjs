@@ -6,9 +6,10 @@ import { join, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { load as loadYaml } from 'js-yaml';
 import { CODE, ROOT, read } from './context.mjs';
+import { jobPlace } from './places.mjs';
 
 // ── Jobs found by scans, waiting to be rated (data/pipeline.md → Pending) ──
-export function pipeline({ q = '', limit = 50, offset = 0, urls = null } = {}) {
+export function pipeline({ q = '', limit = 50, offset = 0, urls = null, places = [] } = {}) {
   const text = read(join(ROOT, 'data', 'pipeline.md')) || '';
   const pending = text.split(/^## /m).find((s) => /^Pending\b/i.test(s)) || '';
   let items = pending.split(/\r?\n/).map((l) => l.match(/^- \[ \] (\S+)(.*)$/)).filter(Boolean).map(([, url, rest]) => {
@@ -17,7 +18,10 @@ export function pipeline({ q = '', limit = 50, offset = 0, urls = null } = {}) {
     const [company = '', title = '', location = ''] = parts.filter((s) => !/^posted:/i.test(s));
     return { url, company, title, location, posted };
   });
-  if (urls) { const want = new Set(urls); items = items.filter((i) => want.has(i.url)); }
+  // The scan reports a link as found; pipeline.md has it without its utm_ tracking tags
+  const plain = (u) => u.replace(/([?&])utm_[^&#]*/g, '$1').replace(/&{2,}/g, '&').replace(/\?&/, '?').replace(/[?&](?=#|$)/, '');
+  if (urls) { const want = new Set(urls.map(plain)); items = items.filter((i) => want.has(plain(i.url))); }
+  if (places.length) items = items.filter((i) => jobPlace(i.location).countries.some((c) => places.includes(c)));
   const needle = q.trim().toLowerCase();
   if (needle) items = items.filter((i) => `${i.company} ${i.title} ${i.location}`.toLowerCase().includes(needle));
   items.sort((a, b) => String(b.posted).localeCompare(String(a.posted)));

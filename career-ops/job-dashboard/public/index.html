@@ -37,7 +37,8 @@
 </dialog>
 <dialog id="findDlg" class="dlg wide" aria-labelledby="findT">
   <h2 id="findT">Find new jobs</h2>
-  <p>Check your boards, then pick the jobs to rate.</p>
+  <p id="findPlace" hidden></p>
+  <p id="findAbout">Check your boards, then pick the jobs to rate.</p>
   <div class="formacts"><button type="button" class="hbtn primary" id="scanGo">Check job boards now</button><span class="msg" id="scanMsg"></span></div>
   <div class="bar"><h2 id="poolT">Waiting to be rated <span class="count" id="poolCount"></span></h2>
     <input type="search" id="poolQ" placeholder="Search company, title or place" aria-label="Search jobs waiting to be rated">
@@ -53,12 +54,30 @@
 <section class="today setup" id="setup" aria-label="Set up your search" hidden></section>
 
 <main>
+  <section class="run" id="run" aria-label="Find, rate and apply" hidden></section>
   <section>
     <div class="bar">
       <h2>Jobs <span class="count" id="count"></span></h2>
       <input type="search" id="q" placeholder="Search company, role or notes   /" aria-label="Search jobs" aria-keyshortcuts="/">
       <label class="chk" title="Also show skipped and archived jobs"><input type="checkbox" id="showSkipped"> Show archived</label>
       <button type="button" class="tmore" id="archiveBtn">Archive quiet</button>
+    </div>
+    <div class="map" id="map" role="group" aria-label="Filter by place" hidden>
+      <div class="maphead"><h3>Map</h3><span id="mapPicked" aria-live="polite"></span>
+        <button type="button" class="ibtn" id="mapClear" aria-label="Show all places" title="Show all places" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        <div class="maprun"><p id="mapNote"></p>
+          <button type="button" class="tmore" id="mapFind" disabled>Only find</button><button type="button" class="hbtn primary" id="mapAuto" aria-describedby="mapNote" disabled>Find, rate and apply</button></div>
+        <button type="button" class="ibtn" id="mapToggle" aria-controls="mapBody" aria-label="Map"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+      <div id="mapBody">
+        <div class="mapbox" id="mapBox" hidden>
+          <div class="mapviews" id="mapViews" role="group" aria-label="Map area"><button type="button" data-view="world">World</button><button type="button" data-view="europe">Europe</button></div>
+          <div class="mapzoom" role="group" aria-label="Zoom"><button type="button" id="zoomIn" aria-label="Zoom in" title="Zoom in"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="zoomOut" aria-label="Zoom out" title="Zoom out"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button></div>
+          <svg id="worldMap" role="img" aria-label="World map shaded by number of jobs. The list of places has the same filters."></svg>
+          <div class="maplegend" id="mapLegend"></div>
+          <div class="maptip" id="mapTip" hidden></div>
+        </div>
+        <div class="places" id="places"></div>
+      </div>
     </div>
     <table>
       <thead><tr>
@@ -97,6 +116,8 @@
   <div class="dbody" id="dbody"></div>
 </div>
 
+<script src="/map.js" defer></script>
+<script src="/run.js" defer></script>
 <script src="/app.js" defer></script>
 </body>
 </html>

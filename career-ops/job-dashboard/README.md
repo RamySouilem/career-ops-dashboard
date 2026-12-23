@@ -40,7 +40,7 @@ npm install
 npm run jobs:demo
 ```
 
-The demo uses made-up sample data, and everything that would change a file is switched off.
+The demo uses made-up sample data on a temporary copy. The map works, and **Find, rate and apply** does a pretend run: it never opens a job board, an AI or a form. Buttons that would need your own data or an AI are switched off.
 
 ### Options
 
@@ -64,6 +64,7 @@ A fresh install shows a checklist; each step has a button and ticks itself off, 
 
 ### Find, rate and apply
 
+- **Find, rate and apply** does the whole search for the countries you pick on the map, in one press. It checks your job boards for that place, reads each posting and leaves out clear mismatches, rates the rest, then writes a CV summary and letter and **sends the application** for each job rated above 3, without asking first. A panel over Live activity shows where every job stands, with Stop and Resume. See [How a run applies](#how-a-run-applies).
 - **Find new jobs** checks every job board, search and company that is switched on (career-ops' `scan.mjs`, no AI tokens). The jobs it finds wait in a list you can search; press **Rate** on the ones worth a closer look.
 - **Rate a job** takes a job link or a pasted description. The AI reads the posting and your CV, scores the fit, writes an evaluation, and adds the job to your list.
 - **Make my CV for this job**, in a rated job's panel, writes a CV tailored to that posting and saves the PDF next to the evaluation.
@@ -80,6 +81,8 @@ One task runs at a time. A bar under the header says what it is doing in plain w
 ### Each job
 
 - **Jobs:** every row of `data/applications.md`, sorted by stage and rating. Statuses are read the way career-ops reads them, so `applied`, `**Applied**` and translated statuses such as `Aplicado` all count as Applied. Search covers company, role and notes. Click a row (or press Enter on it) to open its panel.
+- **Map:** countries are shaded by how many jobs they have. Click one or more, on the map or in the list beside it, to see only the jobs there; the Europe button, the + and − buttons and the mouse wheel zoom, and dragging moves it. **Remote, wider area** holds jobs open across a region or anywhere, and **No country given** the rest. The country comes from the location line of the evaluation, and a job in two countries counts in both. The counts follow your other filters.
+- **Search a country:** pick countries on the map, including ones with no jobs yet, and press **Only find**. It shows the jobs from earlier checks that are there, and can check your job boards for that place only. It uses a temporary copy of `portals.yml` with the location filter narrowed, so your settings don't change. The career-ops Map is left out of these checks.
 - **Documents:** the evaluation, CV, cover letter and prep notes open in the panel. PDFs show inline, and the evaluation is rendered as a summary (score, verdict, strengths, gaps, requirement match) followed by the full report. The folder link opens the job's folder in your file manager.
 - **Change a status:** pick the new status in the panel, with an optional note. `set-status.mjs --source web` makes the change and logs it, and refuses if the tracker changed since you opened the job. The pop-up has an Undo button.
 - **Ask for a referral:** jobs rated 4.0 or higher get a button that searches LinkedIn for people at the company among your 1st and 2nd degree connections.
@@ -88,7 +91,7 @@ One task runs at a time. A bar under the header says what it is doing in plain w
 
 - **Archive quiet:** finds applications with no reply for 30, 45, 60 or 90 days and lists them first. Confirm, and career-ops' `close-stale.mjs` moves them to Discarded with a "no response" note. Applications with a recent follow-up, interview or status change are kept.
 - **Hidden jobs:** skipped, discarded and archived jobs stay out of the list until you tick "Show archived".
-- **Shortcuts:** `/` jumps to search, `?` replays the tour. Your filter, sort and search survive a reload.
+- **Shortcuts:** `/` jumps to search, `?` replays the tour. Your filter, places, sort and search survive a reload.
 
 ### Settings
 
@@ -149,6 +152,7 @@ node paste-reply.mjs --file email.txt
 | Save (what you're looking for) | the keys you changed in `config/profile.yml`, `portals.yml`, and template sections of `modes/_profile.md` | line by line, comments kept, a `.bak` copy first; refused if the result differs from what you asked |
 | Find new jobs | `data/pipeline.md`, `data/scan-history.tsv` | career-ops' `scan.mjs` |
 | Rate a job, Make my CV | a report, a tracker row, a PDF | career-ops' web app (`web/`), the same runs its own pages start |
+| Find, rate and apply | everything the two rows above change; `output/applications-<date>/<job>/` and `WAITING-ON-<YOUR NAME>.md`; the job's status; `data/dashboard-run.json` | your CV and letter from `resume.tex` and `cover-letter.tex`; `set-status.mjs` |
 | Make my CV (while it runs) | a short note in `modes/_profile.md`, removed when the run ends | see [Make my CV and the fact check](#make-my-cv-and-the-fact-check) |
 | Save as my CV | `cv.md` (with a backup) | career-ops' web app |
 
@@ -162,6 +166,16 @@ career-ops makes a CV's PDF only if its fact check (`verify-cv-facts.mjs`) can m
 
 If none of that works, the job card says which lines the check could not match, or where the over-length draft is.
 
+## How a run applies
+
+- **Which jobs:** rated above 3, not marked to skip by the evaluation, not on your do-not-apply list, and at a company you haven't applied to. A company gets one application, for its best-rated job. The tracker is checked again right before each form.
+- **CV and letter:** the AI writes only the CV's summary and the letter's paragraphs, from `cv.md` and `data/application-answers.md`. The rest is your own `resume.tex` (or `resume-fde.tex`). career-ops' fact check reads both first; naming something you haven't done is allowed in the letter.
+- **The form:** Claude Code fills it in with a browser window of its own, outside the visible screen, and has no other tools: no files, commands or other connections. It answers from your saved answers.
+- **Needs you:** it stops, and lists the job with a link and the finished files, at a CAPTCHA, an emailed code, an account or sign-in, or a required question your saved answers don't cover.
+- **Applied** means the page showed a confirmation after the form was sent. If it can't tell, the job says so and is never sent again by itself.
+- **Stopping:** Stop, Claude's usage limit or closing the dashboard ends the run. Press the button for the same countries to go on from there. Postings left out are remembered for 30 days.
+- It needs Claude Code, `pdflatex`, `resume.tex`, `cover-letter.tex`, `cv.md` and `data/application-answers.md` (your standard answers to form questions). `resume.tex` must have a `\section{Summary}`, and `cover-letter.tex` must open with "Dear Hiring Team,". A rating takes several minutes and uses your Claude plan.
+
 ## Code layout
 
 ```
@@ -173,22 +187,27 @@ job-dashboard/
 │   ├── settings.mjs    the Settings panel, source switches, the setup checklist
 │   ├── search.mjs      what you're looking for (line-by-line YAML edits) and jobs waiting to be rated
 │   ├── engine.mjs      long tasks: scan, and AI runs through career-ops' web app
+│   ├── places.mjs      which countries a job is in, for the map
+│   ├── auto.mjs        find, rate and apply: the run, its rules and its memory
+│   ├── apply.mjs       the CV and letter for one job, and its application form
+│   ├── ai.mjs          one question to Claude Code, with no tools or only a browser
+│   ├── demo-run.mjs    the pretend run of the demo
 │   └── cv-fix.mjs      gets Make my CV past the fact check and the page limit
-├── public/             the page: index.html, app.css, app.js (no build step, no framework)
+├── public/             the page: index.html, app.css, app.js, map.js, run.js, world-map.json, the font and icon (no build step, no framework)
 ├── scripts/            double-click launchers and the Windows installer
 ├── docs/               screenshots, the brand and the Gmail check prompt
 ├── demo/               made-up sample data for --demo
 └── test/               npm run jobs:test
 ```
 
-It has no dependencies beyond what career-ops installs, and imports career-ops' own modules (`path-resolver.mjs`, `tracker-parse.mjs`, `followup-cadence.mjs`, `lib/personalization.mjs`) instead of copying them. AI runs go through career-ops' web app, which grants the AI only the tools each kind of run needs; the dashboard never starts an AI tool itself.
+It has no dependencies beyond what career-ops installs, and imports career-ops' own modules (`path-resolver.mjs`, `tracker-parse.mjs`, `followup-cadence.mjs`, `lib/personalization.mjs`) instead of copying them. AI runs go through career-ops' web app, which grants the AI only the tools each kind of run needs; only **Find, rate and apply** also starts Claude Code itself, with no tools at all, or with only a browser window for the form.
 
 ## Design
 
 The dashboard's own name is **Shortlist**: a page of job listings in ink, and one felt-tip pen that rings the jobs worth your time. The rules that keep it one theme:
 
-- **The pen (orange, `--mark`) means "look here".** It rings ratings of 4.0 and up and the stage you picked, underlines the open tab, and fills the main button. Nothing decorative is orange.
-- **Green, yellow and red** are only for good, unsure and bad.
+- **The pen (orange, `--mark`) means "look here".** It rings ratings of 4.0 and up and the stage you picked, underlines the open tab, outlines the picked country, and fills the main button. Nothing decorative is orange.
+- **Other chosen filters print in reverse**, ink and paper swapped. Data is shaded in slate (`--slate`); green, yellow and red are only for good, unsure and bad.
 - **One typeface**, [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) (SIL Open Font License), served from `public/` so nothing loads from the internet.
 - New screens use the colour variables at the top of `app.css`, never colours of their own.
 - **Every block is a raised card**, on `--panel` with the soft `--lift` shadow.
@@ -199,8 +218,9 @@ The logo, palette and font licence are in `docs/brand/`, made with [brand-identi
 ## Security
 
 - It answers only requests addressed to `localhost` or `127.0.0.1`, so other websites can't read your job data, even through DNS rebinding.
-- Every change, and every button that starts a task, is a JSON POST that only works from the dashboard's own page. The demo refuses them all.
+- Every change, and every button that starts a task, is a JSON POST that only works from the dashboard's own page. The demo allows only its pretend run and status changes, on its temporary copy.
 - The AI part listens on 127.0.0.1 only, and is started by the dashboard with your data folder.
+- **Find, rate and apply** gives your contact details, CV and saved answers to the AI that fills in the form. That AI reads web pages, so it can't open files or run commands, and can attach only the two PDFs made for that job.
 - Files are served only from `output/`, `reports/` and `jds/`. HTML files are shown sandboxed, with scripts off.
 - Job postings are data: the dashboard never follows text inside them, and the AI runs use career-ops' own posting guard.
 - Links from emails and reports open only if they are `http(s)`; Gmail links only if they point at `mail.google.com`.

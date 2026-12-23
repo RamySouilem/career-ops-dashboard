@@ -9,6 +9,9 @@
 //   settings.mjs  the Settings panel, source switches and the setup checklist
 //   search.mjs    what you're looking for (profile.yml, portals.yml, _profile.md) and jobs to rate
 //   engine.mjs    long tasks: find jobs, rate a job, make a CV, read a CV
+//   auto.mjs      find, rate and apply for the countries picked on the map, in one run
+//   apply.mjs     the CV, letter and form for one job; ai.mjs asks the AI for them
+//   demo-run.mjs  the pretend run of the demo
 // The page itself is public/index.html, app.css and app.js.
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
@@ -19,7 +22,9 @@ import { DEMO, ROOT, PORT, PUBLIC, read } from './lib/context.mjs';
 import { STATES, state, parseReport, setStatus, closeStale, staleDays } from './lib/tracker.mjs';
 import { settings, togglePortal, setup, resetSetup } from './lib/settings.mjs';
 import { pipeline, saveSearch, searchSettings, rulesState } from './lib/search.mjs';
+import { countryWords } from './lib/places.mjs';
 import { aiStatus, installEngine, runAi, runScan, stopJob, publicJob, importCv, saveCv } from './lib/engine.mjs';
+import { runCountries } from './lib/auto.mjs';
 
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 // Only JSON from this page: a form or script on another website can't send it
@@ -37,10 +42,16 @@ function readJson(req, limit = 4096) {
   });
 }
 
+/** The country codes in a list sent by the page; anything else is dropped. */
+const countries = (list) => [...new Set(Array.isArray(list) ? list : [])].filter((c) => countryWords(c));
+
 const PAGE = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.css': ['app.css', 'text/css; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/map.js': ['map.js', 'text/javascript; charset=utf-8'],
+  '/run.js': ['run.js', 'text/javascript; charset=utf-8'],
+  '/world-map.json': ['world-map.json', 'application/json'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
   '/schibsted-grotesk.woff2': ['schibsted-grotesk.woff2', 'font/woff2'],
 };
@@ -107,7 +118,6 @@ createServer((req, res) => {
     if (url.pathname === '/api/status' && req.method === 'POST') {
       // Same-origin JSON only, so no other site can change your tracker.
       if (!sameOrigin(req)) { res.writeHead(403); return res.end(); }
-      if (DEMO) { res.writeHead(403, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: false, message: 'this is the demo, so status changes are off' })); }
       return readJson(req).then(async (b) => {
         const labels = STATES.map((s) => s.label);
         const num = Number(b.num);
@@ -125,19 +135,21 @@ createServer((req, res) => {
     if (url.pathname === '/api/ai') return aiStatus().then((v) => json(200, v), failed);
     if (url.pathname === '/api/pipeline') {
       const fresh = url.searchParams.get('new') === '1' ? publicJob()?.result?.urls || [] : null;
-      return json(200, pipeline({ q: url.searchParams.get('q') || '', offset: Number(url.searchParams.get('offset')) || 0, urls: fresh }));
+      return json(200, pipeline({ q: url.searchParams.get('q') || '', offset: Number(url.searchParams.get('offset')) || 0, urls: fresh, places: countries((url.searchParams.get('places') || '').split(',')) }));
     }
     if (url.pathname === '/api/search' && req.method === 'GET') return rulesState().then((rules) => json(200, { ...searchSettings(), rules }), failed);
-    const ACTIONS = ['/api/ai/install', '/api/job/stop', '/api/find', '/api/rate', '/api/tailor', '/api/search', '/api/cv/import', '/api/cv/save'];
+    const ACTIONS = ['/api/ai/install', '/api/job/stop', '/api/find', '/api/auto', '/api/rate', '/api/tailor', '/api/search', '/api/cv/import', '/api/cv/save'];
     if (ACTIONS.includes(url.pathname) && req.method === 'POST') {
       // Same-origin JSON only: no other website can start a run or change your files.
       if (!sameOrigin(req)) { res.writeHead(403); return res.end(); }
-      if (DEMO) return json(403, { ok: false, message: 'this is the demo, so these buttons are off. Run the dashboard without --demo to use them.' });
+      // In the demo only the pretend run works, and stopping it
+      if (DEMO && !['/api/auto', '/api/job/stop'].includes(url.pathname)) return json(403, { ok: false, message: 'this is the demo, so these buttons are off. Run the dashboard without --demo to use them.' });
       return readJson(req, url.pathname === '/api/cv/import' ? 15e6 : 200e3).then(async (b) => {
         try {
           if (url.pathname === '/api/ai/install') return json(200, installEngine());
           if (url.pathname === '/api/job/stop') return json(200, stopJob());
-          if (url.pathname === '/api/find') return json(200, runScan());
+          if (url.pathname === '/api/find') return json(200, runScan(countries(b?.places)));
+          if (url.pathname === '/api/auto') return json(200, runCountries(countries(b?.places)));
           if (url.pathname === '/api/rate') {
             const input = typeof b.input === 'string' ? b.input.trim() : '';
             if (input.length < 12 || input.length > 60000) return json(400, { ok: false, message: 'Paste the job link, or the whole job description.' });

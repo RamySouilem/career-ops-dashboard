@@ -9,6 +9,7 @@ import { resolveTrackerPath } from '../../path-resolver.mjs';
 import { resolveColumns, parseTrackerRow, parseScore } from '../../tracker-parse.mjs';
 import { loadCanonicalStates, resolveCanonicalState, stripStatusDecoration } from '../../tracker-utils.mjs';
 import { CODE, DEMO, ROOT, read, rel, slug, mdLinkTarget, pageBuild } from './context.mjs';
+import { reportCountries } from './places.mjs';
 
 // Imported here, after --demo picks the data folder (context.mjs): the module reads it on load.
 const { analyzeFromContent, loadFollowupsEnabled } = await import('../../followup-cadence.mjs');
@@ -124,10 +125,13 @@ export function state() {
     const app = byReport.get(reportNum) || byReport.get(r.num) || null;
     const cs = slug(r.company);
     const cv = app?.cv || (cs && [...cvs].reverse().find((f) => f.includes(`-${cs}`))) || null;
+    const report = reportPath && existsSync(join(ROOT, reportPath)) ? reportPath : null;
+    const { countries, remote } = reportCountries(report);
     return {
       num: r.num, date: r.date, company: r.company, role: r.role,
       score: parseScore(r.score) || null, status: canonicalStatus(r.status), notes: r.notes,
-      url: r.url || null, report: reportPath && existsSync(join(ROOT, reportPath)) ? reportPath : null,
+      url: r.url || null, report,
+      countries, remote, // for the map filter
       cv, cover: app?.cover || null, prep: app?.notes || null, folder: app?.folder || null,
       hasFolder: Boolean(app || byCompany.get(cs)),
       email: null,
