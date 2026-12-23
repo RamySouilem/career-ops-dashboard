@@ -1,0 +1,206 @@
+[
+ {
+  "url": "https://jobs.example.com/tidewater-maps/101",
+  "company": "Tidewater Maps",
+  "title": "Frontend Engineer, Maps",
+  "location": "Berlin, Germany",
+  "score": 4.3,
+  "strength": "React and TypeScript",
+  "gap": "WebGL",
+  "about": "A small team building maps for city planners."
+ },
+ {
+  "url": "https://jobs.example.com/lindenhof-software/102",
+  "company": "Lindenhof Software",
+  "title": "Full Stack Developer",
+  "location": "Munich, Germany",
+  "score": 3.8,
+  "strength": "React and Node.js",
+  "gap": "German at B2",
+  "about": "Scheduling software for clinics.",
+  "needs": {
+   "why": "CAPTCHA on the form."
+  }
+ },
+ {
+  "url": "https://jobs.example.com/copperline/103",
+  "company": "Copperline",
+  "title": "Senior React Developer",
+  "location": "Hamburg, Germany",
+  "score": 2.6,
+  "strength": "React",
+  "gap": "8+ years as a lead",
+  "about": "Asks for a team lead, above this level."
+ },
+ {
+  "url": "https://jobs.example.com/fjordlight/104",
+  "company": "Fjordlight",
+  "title": "Product Engineer",
+  "location": "Cologne, Germany · Oslo, Norway",
+  "score": 4,
+  "strength": "Shipping features end to end",
+  "gap": "Kotlin",
+  "about": "Energy use, explained to households."
+ },
+ {
+  "url": "https://jobs.example.com/granit-systems/105",
+  "company": "Granit Systems",
+  "title": "Java Backend Developer",
+  "location": "Frankfurt, Germany",
+  "look": "Java only"
+ },
+ {
+  "url": "https://jobs.example.com/pollux-media/106",
+  "company": "Pollux Media",
+  "title": "Web Developer",
+  "location": "Berlin, Germany",
+  "look": "closed"
+ },
+ {
+  "url": "https://jobs.example.com/atlas-freight/107",
+  "company": "Atlas Freight",
+  "title": "Head of Engineering",
+  "location": "Leipzig, Germany",
+  "look": "Above the target level"
+ },
+ {
+  "url": "https://jobs.example.com/polder-labs/108",
+  "company": "Polder Labs",
+  "title": "Full Stack Engineer (TypeScript)",
+  "location": "Amsterdam, Netherlands",
+  "score": 4.2,
+  "strength": "TypeScript on both ends",
+  "gap": "GraphQL",
+  "about": "Tools for water boards."
+ },
+ {
+  "url": "https://jobs.example.com/windmolen/109",
+  "company": "Windmolen",
+  "title": "Frontend Developer",
+  "location": "Utrecht, Netherlands",
+  "score": 3.6,
+  "strength": "React and testing",
+  "gap": "Vue",
+  "about": "Dashboards for wind parks.",
+  "needs": {
+   "why": "The form asks something your saved answers do not cover.",
+   "questions": [
+    "Why do you want to work on wind energy?"
+   ]
+  }
+ },
+ {
+  "url": "https://jobs.example.com/tulp-commerce/110",
+  "company": "Tulp Commerce",
+  "title": "Software Engineer",
+  "location": "Rotterdam, Netherlands",
+  "score": 2.4,
+  "strength": "React",
+  "gap": "PHP",
+  "about": "Mostly PHP work."
+ },
+ {
+  "url": "https://jobs.example.com/gracht-bank/111",
+  "company": "Gracht Bank",
+  "title": "COBOL Engineer",
+  "location": "The Hague, Netherlands",
+  "look": "COBOL only"
+ },
+ {
+  "url": "https://jobs.example.com/skerry/112",
+  "company": "Skerry",
+  "title": "React Engineer",
+  "location": "Stockholm, Sweden",
+  "score": 4.1,
+  "strength": "React and accessibility",
+  "gap": "React Native",
+  "about": "A reading app for schools."
+ },
+ {
+  "url": "https://jobs.example.com/norrsken-data/113",
+  "company": "Norrsken Data",
+  "title": "Data Engineer, Scala",
+  "location": "Gothenburg, Sweden",
+  "look": "Scala only"
+ },
+ {
+  "url": "https://jobs.example.com/marrow-and-pine/114",
+  "company": "Marrow and Pine",
+  "title": "Full Stack Developer",
+  "location": "London, UK",
+  "score": 3.7,
+  "strength": "React and PostgreSQL",
+  "gap": "Ruby",
+  "about": "Stock control for bookshops."
+ },
+ {
+  "url": "https://jobs.example.com/harbour-row/115",
+  "company": "Harbour Row",
+  "title": "iOS Engineer",
+  "location": "Manchester, UK",
+  "look": "iOS only"
+ },
+ {
+  "url": "https://jobs.example.com/olivar/116",
+  "company": "Olivar",
+  "title": "Frontend Engineer",
+  "location": "Barcelona, Spain",
+  "score": 3.9,
+  "strength": "React and TypeScript",
+  "gap": "Spanish",
+  "about": "Planning tools for growers."
+ },
+ {
+  "url": "https://jobs.example.com/petit-atelier/117",
+  "company": "Petit Atelier",
+  "title": "Product Engineer",
+  "location": "Paris, France",
+  "score": 3.4,
+  "strength": "Full stack features",
+  "gap": "French at C1",
+  "about": "Software for repair workshops.",
+  "needs": {
+   "why": "CAPTCHA on the form."
+  }
+ },
+ {
+  "url": "https://jobs.example.com/clover-transit/118",
+  "company": "Clover Transit",
+  "title": "Full Stack Engineer",
+  "location": "Dublin, Ireland",
+  "score": 4,
+  "strength": "Real-time dashboards",
+  "gap": "Go",
+  "about": "Live bus times for small towns."
+ },
+ {
+  "url": "https://jobs.example.com/amber-quay/119",
+  "company": "Amber Quay",
+  "title": "Frontend Developer",
+  "location": "Copenhagen, Denmark",
+  "score": 3.8,
+  "strength": "React and design systems",
+  "gap": "Svelte",
+  "about": "Booking software for harbours."
+ },
+ {
+  "url": "https://jobs.example.com/vistula-works/120",
+  "company": "Vistula Works",
+  "title": "React Developer",
+  "location": "Krakow, Poland · Warsaw, Poland",
+  "score": 3.5,
+  "strength": "React",
+  "gap": "Angular",
+  "about": "Tools for machine shops."
+ },
+ {
+  "url": "https://jobs.example.com/redwood-ledger/121",
+  "company": "Redwood Ledger",
+  "title": "Software Engineer, Web",
+  "location": "Austin, United States",
+  "score": 3.3,
+  "strength": "TypeScript",
+  "gap": "US time zones",
+  "about": "Bookkeeping for food trucks."
+ }
+]

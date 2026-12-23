@@ -1,5 +1,6 @@
 // Where things are, and the small helpers every part of the dashboard shares.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getCareerOpsRoot } from '../../path-resolver.mjs';
@@ -8,9 +9,15 @@ import { getCareerOpsRoot } from '../../path-resolver.mjs';
 export const DASH = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const CODE = join(DASH, '..');
 
-// --demo shows made-up sample data, so you can try the dashboard before setting anything up.
+// --demo shows made-up sample data, so you can try the dashboard before setting anything up. It
+// works on a temporary copy, so a pretend run can add jobs to the list and the next start is fresh.
 export const DEMO = process.argv.includes('--demo');
-if (DEMO) { process.env.CAREER_OPS_ROOT = join(DASH, 'demo'); delete process.env.CAREER_OPS_DATA_DIR; delete process.env.CAREER_OPS_TRACKER; }
+if (DEMO) {
+  const copy = mkdtempSync(join(tmpdir(), 'job-dashboard-demo-'));
+  cpSync(join(DASH, 'demo'), copy, { recursive: true });
+  process.on('exit', () => { try { rmSync(copy, { recursive: true, force: true }); } catch { /* the system clears its temp folder */ } });
+  process.env.CAREER_OPS_ROOT = copy; delete process.env.CAREER_OPS_DATA_DIR; delete process.env.CAREER_OPS_TRACKER;
+}
 /** Where the user's career-ops data lives (tracker, reports, CV, settings). */
 export const ROOT = getCareerOpsRoot();
 export const PORT = Number(process.env.PORT) || 4321;

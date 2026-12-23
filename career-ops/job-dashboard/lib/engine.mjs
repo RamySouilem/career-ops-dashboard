@@ -4,9 +4,12 @@
 // dashboard never hands the AI more than career-ops does. One task runs at a time; it is
 // kept here, so a page reload doesn't lose it.
 import { spawn } from 'node:child_process';
-import { readdirSync, existsSync } from 'node:fs';
+import { readdirSync, existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CODE, ROOT, PORT, last } from './context.mjs';
+import { load as loadYaml, dump as dumpYaml } from 'js-yaml';
+import { CODE, ROOT, PORT, last, read } from './context.mjs';
+import { countryWords } from './places.mjs';
 import { keepCvHtml, factCheck, findings, withRunNote, clearRunNote, repairAndRender, cvOutcome } from './cv-fix.mjs';
 
 // A CV run the dashboard didn't see to the end (a crash, a restart) may have left its note
@@ -24,7 +27,7 @@ let install = null; // { state: 'running'|'done'|'error', step, error }
 async function alive() {
   try { const r = await fetch(`${ENGINE}/api/version`, { signal: AbortSignal.timeout(1500) }); return r.ok; } catch { return false; }
 }
-function startEngine() {
+export function startEngine() {
   if (engine) return engine.ready;
   if (!installed()) return Promise.reject(new Error('The AI part is not installed yet. Open “Rate a job” to install it.'));
   const log = [];
@@ -63,7 +66,7 @@ async function engineJson(path, init) {
 }
 
 // The AI tool the person has (Claude Code, Codex, Gemini…), as career-ops' web app detects it
-async function pickCli() {
+export async function pickCli() {
   const { clis = [], remembered } = await engineJson('/api/clis');
   const have = clis.filter((c) => c.installed);
   const cli = have.find((c) => c.id === remembered) || have.find((c) => c.id === 'claude') || have[0];
@@ -102,16 +105,16 @@ export function installEngine() {
 // ── Jobs: one long task at a time, kept here so a page reload doesn't lose it ──
 let job = null;
 const TOOL_WORDS = { WebFetch: 'Reading the job posting', WebSearch: 'Looking up the company', Read: 'Reading your CV and profile', Glob: 'Reading your career-ops files', Grep: 'Reading your career-ops files', Bash: 'Running a career-ops check' };
-export const publicJob = () => job && { id: job.id, kind: job.kind, title: job.title, meta: job.meta, state: job.state, steps: job.steps.slice(-6), startedAt: job.startedAt, endedAt: job.endedAt, error: job.error, result: job.result };
+export const publicJob = () => job && { id: job.id, kind: job.kind, title: job.title, meta: job.meta, state: job.state, steps: job.steps.slice(-6), startedAt: job.startedAt, endedAt: job.endedAt, error: job.error, result: job.result, run: job.run };
 
-function begin(kind, title, meta = null) {
+export function begin(kind, title, meta = null) {
   if (job?.state === 'running') { const e = new Error(`Wait for “${job.title}” to finish first.`); e.code = 409; throw e; }
   job = { id: Date.now(), kind, title, meta, state: 'running', steps: [], startedAt: Date.now(), abort: new AbortController() };
   return job;
 }
-const step = (j, text) => { if (text && j.steps.at(-1) !== text) j.steps.push(text); };
-const finish = (j, result) => { j.state = 'done'; j.result = result; j.endedAt = Date.now(); step(j, 'Done'); };
-const fail = (j, e) => { j.state = j.abort.signal.aborted ? 'stopped' : 'error'; j.error = j.abort.signal.aborted ? 'Stopped.' : e.message; j.endedAt = Date.now(); };
+export const step = (j, text) => { if (text && j.steps.at(-1) !== text) j.steps.push(text); };
+export const finish = (j, result) => { j.state = 'done'; j.result = result; j.endedAt = Date.now(); step(j, 'Done'); };
+export const fail = (j, e) => { j.state = j.abort.signal.aborted ? 'stopped' : 'error'; j.error = j.abort.signal.aborted ? 'Stopped.' : e.message; j.endedAt = Date.now(); };
 
 // One run in career-ops' web app. Resolves to the first error, in plain words, or null.
 async function runOnce(j, kind, input, cli) {
@@ -180,6 +183,22 @@ async function runCv(j, num, cli) {
   } finally { kept.stop(); kept.remove(); }
 }
 
+/** Rate one posting (its link or text). Resolves to the evaluation's path, or null if none was written. */
+export async function rateJob(j, input, cli) {
+  const reports = () => { try { return readdirSync(join(ROOT, 'reports')).filter((n) => /^\d+-.*\.md$/.test(n)); } catch { return []; } };
+  const before = new Set(reports());
+  const error = await runOnce(j, 'evaluate', input, cli);
+  if (error) {
+    // The evaluator stops without a report when it can't read the posting; its last words say why
+    const said = /didn't save a report/.test(error) && j.said.replace(/[*_`#]/g, '').replace(/\s+/g, ' ').trim();
+    throw new Error(said ? `No rating was saved. The AI's last words: "${said.slice(-300)}"` : plainError(error));
+  }
+  // The engine names no report number, so find the evaluation this run wrote. Another
+  // session can write one at the same time: the right one has the posting's link in it.
+  const made = reports().filter((n) => !before.has(n)).sort().map((n) => `reports/${n}`);
+  return made.find((n) => read(join(ROOT, n))?.includes(input)) || made.pop() || null;
+}
+
 // kind: 'evaluate' (input: a posting URL or its text) or 'pdf' (input: the report number)
 export function runAi(kind, input, title, meta) {
   const j = begin(kind, title, meta);
@@ -189,51 +208,79 @@ export function runAi(kind, input, title, meta) {
       await startEngine();
       const cli = await pickCli();
       step(j, `Asking ${cli.name}`);
-      const reports = () => { try { return readdirSync(join(ROOT, 'reports')).filter((n) => /^\d+-.*\.md$/.test(n)); } catch { return []; } };
-      const before = new Set(reports());
-      const error = kind === 'pdf' ? await runCv(j, input, cli) : await runOnce(j, kind, input, cli).then((e) => e && plainError(e));
+      const error = kind === 'pdf' && await runCv(j, input, cli);
       if (error) throw new Error(error);
-      // The engine names no report number, so find the evaluation this run wrote
-      const made = reports().filter((n) => !before.has(n)).sort().pop();
-      finish(j, { report: made ? `reports/${made}` : null, restored: j.restored || 0, dropped: j.dropped || 0 });
+      finish(j, { report: kind === 'pdf' ? null : await rateJob(j, input, cli), restored: j.restored || 0, dropped: j.dropped || 0 });
     } catch (e) { fail(j, e); }
   })();
   return publicJob();
 }
 
-// Find new jobs: career-ops' zero-token scanner over the job boards in portals.yml
-export function runScan() {
-  const j = begin('scan', 'Find new jobs');
+/** portals.yml for a search in only these countries: the same boards, companies and job titles. */
+export function portalsFor(portals, codes) {
+  const words = codes.flatMap(countryWords);
+  const { workplace_policy } = portals.location_filter || {};
+  return {
+    ...portals,
+    // strict: a posting that gives no place can't be said to be in the country
+    location_filter: { ...(workplace_policy && { workplace_policy }), allow: words, strict: true, remote_title_fallback: false },
+    // Welcome to the Jungle is asked for certain countries; ask for these instead
+    job_boards: (portals.job_boards || []).map((b) => (/offices\.country_code:/.test(b?.wttj?.filters || '')
+      ? { ...b, wttj: { ...b.wttj, filters: codes.map((c) => `offices.country_code:${c}`).join(' OR ') } } : b)),
+    // The career-ops Map remembers how far it has read, so what this search turns away
+    // would never come up in your normal one. Leave the Map to that.
+    index: 'off',
+  };
+}
+
+// Find new jobs: career-ops' zero-token scanner over the job boards in portals.yml. With
+// countries, it reads a temporary copy of portals.yml narrowed to them; yours isn't touched.
+export async function scanBoards(j, codes = []) {
+  const portals = codes.length ? portalsFor(loadYaml(read(join(ROOT, 'portals.yml')) || '') || {}, codes) : null;
   step(j, 'Checking your job boards and companies');
-  const p = spawn(process.execPath, [join(CODE, 'scan.mjs'), '--json', '--quiet'], {
-    cwd: CODE, env: { ...process.env, CAREER_OPS_ROOT: ROOT }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
-  });
-  j.abort.signal.addEventListener('abort', () => p.kill());
-  let out = '', err = '';
-  p.stdout.on('data', (c) => { out += c; });
-  p.stderr.on('data', (c) => { err = (err + c).slice(-8000); });
-  const timer = setTimeout(() => p.kill(), 20 * 60 * 1000);
-  p.on('exit', () => {
-    clearTimeout(timer);
-    let receipt = null;
-    for (const l of out.split(/\r?\n/).reverse()) { try { const x = JSON.parse(l); if (x?.version?.startsWith('careerops.scan.receipt')) { receipt = x; break; } } catch { /* not the receipt */ } }
-    if (!receipt) return fail(j, new Error(last(err) || 'The scan stopped without a result.'));
-    finish(j, { added: receipt.added, urls: receipt.added_urls || [], scanned: receipt.scanned, failed: (receipt.failed_boards || []).length });
-  });
-  p.on('error', (e) => fail(j, e));
+  const tmp = portals && mkdtempSync(join(tmpdir(), 'job-dashboard-scan-'));
+  if (tmp) writeFileSync(join(tmp, 'portals.yml'), dumpYaml(portals));
+  try {
+    return await new Promise((done, no) => {
+      const p = spawn(process.execPath, [join(CODE, 'scan.mjs'), '--json', '--quiet'], {
+        cwd: CODE, env: { ...process.env, CAREER_OPS_ROOT: ROOT, ...(tmp && { CAREER_OPS_PORTALS: join(tmp, 'portals.yml') }) }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+      });
+      j.abort.signal.addEventListener('abort', () => p.kill());
+      let out = '', err = '';
+      p.stdout.on('data', (c) => { out += c; });
+      p.stderr.on('data', (c) => { err = (err + c).slice(-8000); });
+      const timer = setTimeout(() => p.kill(), 20 * 60 * 1000);
+      p.on('exit', () => {
+        clearTimeout(timer);
+        let receipt = null;
+        for (const l of out.split(/\r?\n/).reverse()) { try { const x = JSON.parse(l); if (x?.version?.startsWith('careerops.scan.receipt')) { receipt = x; break; } } catch { /* not the receipt */ } }
+        if (!receipt) return no(new Error(last(err) || 'The scan stopped without a result.'));
+        done({ added: receipt.added, urls: receipt.added_urls || [], scanned: receipt.scanned, failed: (receipt.failed_boards || []).length });
+      });
+      p.on('error', no);
+    });
+  } finally { if (tmp) rmSync(tmp, { recursive: true, force: true }); }
+}
+export const placeNames = (codes) => codes.map((c) => countryWords(c)[0]).join(', ');
+export function runScan(codes = []) {
+  const j = begin('scan', codes.length ? `Find new jobs: ${placeNames(codes)}` : 'Find new jobs', { places: codes });
+  scanBoards(j, codes).then((r) => finish(j, r), (e) => fail(j, e));
   return publicJob();
 }
 
 // The engine's errors, in words a non-technical person can act on
-function plainError(msg) {
+export function plainError(msg) {
   // Warnings come before the error and use up the little text career-ops' web app passes on
   const m = String(msg || 'The AI run failed.').split(/\r?\n/).filter((l) => !l.startsWith('⚠')).join('\n').trim() || 'The AI run failed.';
   // The web app cuts the PDF step's message short, so the reason itself rarely arrives
   if (/fact check failed/i.test(m) || /PDF generation failed/i.test(m)) return 'The tailored CV was written, but career-ops stopped before making the PDF. Usually that is its fact check: the new CV said something it could not match to your cv.md, so nothing was saved. Try again: each run writes the CV fresh.';
   if (/authenticat|oauth|log ?in|sign ?in|api key/i.test(m)) return 'Your AI tool is not signed in. Open Claude Code (or your AI tool) once, sign in, then try again.';
-  if (/rate limit|usage limit|quota|overloaded/i.test(m)) return 'Your AI account has hit its usage limit for now. Try again later.';
+  if (/rate limit|usage limit|hit your .{0,20}limit|quota|overloaded/i.test(m)) return 'Your AI account has hit its usage limit for now. Try again later.';
   return m;
 }
+
+/** Show a run from before the dashboard was restarted. */
+export function restoreJob(j) { job ??= { steps: [], abort: new AbortController(), ...j }; }
 
 export function stopJob() { if (job?.state === 'running') job.abort.abort(); return publicJob(); }
 

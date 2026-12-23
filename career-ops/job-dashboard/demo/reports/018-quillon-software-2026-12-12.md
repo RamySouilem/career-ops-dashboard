@@ -47,7 +47,7 @@ requirement_importance:
 
 | Field | Value |
 |---|---|
-| Location | Berlin, hybrid |
+| Location | Remote, Europe |
 | Seniority | Mid to senior |
 | TL;DR | A product-facing frontend role on a team that ships weekly. |
 
