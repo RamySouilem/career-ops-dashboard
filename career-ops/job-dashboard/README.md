@@ -87,7 +87,7 @@ One task runs at a time. A bar under the header says what it is doing in plain w
 ### Keeping it tidy
 
 - **Archive quiet:** finds applications with no reply for 30, 45, 60 or 90 days and lists them first. Confirm, and career-ops' `close-stale.mjs` moves them to Discarded with a "no response" note. Applications with a recent follow-up, interview or status change are kept.
-- **Hidden jobs:** skipped, discarded and archived jobs stay out of the list until you tick "Show skipped and archived".
+- **Hidden jobs:** skipped, discarded and archived jobs stay out of the list until you tick "Show archived".
 - **Shortcuts:** `/` jumps to search, `?` replays the tour. Your filter, sort and search survive a reload.
 
 ### Settings
@@ -191,6 +191,7 @@ The dashboard's own name is **Shortlist**: a page of job listings in ink, and on
 - **Green, yellow and red** are only for good, unsure and bad.
 - **One typeface**, [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) (SIL Open Font License), served from `public/` so nothing loads from the internet.
 - New screens use the colour variables at the top of `app.css`, never colours of their own.
+- **Few words.** An icon replaces a label only where it is clear on its own, and always has a tooltip and a screen-reader name. Details go in the tooltip.
 
 The logo, palette and font licence are in `docs/brand/`, made with [brand-identity-skill](https://github.com/fatihaydost/brand-identity-skill). It opens in dark mode; the sun button switches to light, and the page remembers your choice. Figures count up and new activity slides in, ideas from [React Bits](https://reactbits.dev) rewritten in plain CSS and JavaScript. Motion is off when your system asks for reduced motion.
 

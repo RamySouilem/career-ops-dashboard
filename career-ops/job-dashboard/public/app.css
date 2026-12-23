@@ -238,6 +238,7 @@ aside section { padding: 12px 0 0; }
 @media (max-width: 800px) { .tiles { grid-template-columns: repeat(4, 1fr); } .tile:nth-child(5) { border-left: 0; } .tile:nth-child(n+5) { border-top: 1px solid var(--line); } }
 @media (max-width: 760px) {
   header, main { padding-left: 14px; padding-right: 14px; } .tiles { margin-left: 14px; margin-right: 14px; }
+  .hacts { flex-wrap: wrap; } #findBtn, #rateBtn { order: -1; flex: 1 1 45%; justify-content: center; }
   h1 svg { height: 34px; } .live { margin-left: 0; width: 100%; padding-bottom: 0; } header { padding-top: 18px; } header::after { left: 14px; right: 14px; }
   aside { grid-template-columns: 1fr; }
   thead { display: none; }
