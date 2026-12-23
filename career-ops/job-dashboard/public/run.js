@@ -111,6 +111,6 @@ document.getElementById('run').onclick = async (e) => {
 document.getElementById('mapAuto').onclick = async (e) => {
   const b = e.currentTarget;
   b.disabled = true;
-  if (await startJob('/api/auto', { places: jobMap.countries() }, 'the run')) $('run').scrollIntoView({ block: 'nearest' });
+  if (await startJob('/api/auto', { places: jobMap.areas() }, 'the run')) $('run').scrollIntoView({ block: 'nearest' });
   b.disabled = false;
 };

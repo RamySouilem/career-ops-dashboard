@@ -22,7 +22,8 @@ import { DEMO, ROOT, PORT, PUBLIC, read } from './lib/context.mjs';
 import { STATES, state, parseReport, setStatus, closeStale, staleDays } from './lib/tracker.mjs';
 import { settings, togglePortal, setup, resetSetup } from './lib/settings.mjs';
 import { pipeline, saveSearch, searchSettings, rulesState } from './lib/search.mjs';
-import { countryWords } from './lib/places.mjs';
+import { REGIONS } from './lib/regions.mjs';
+import { placeWords } from './lib/places.mjs';
 import { aiStatus, installEngine, runAi, runScan, stopJob, publicJob, importCv, saveCv } from './lib/engine.mjs';
 import { runCountries } from './lib/auto.mjs';
 
@@ -42,8 +43,8 @@ function readJson(req, limit = 4096) {
   });
 }
 
-/** The country codes in a list sent by the page; anything else is dropped. */
-const countries = (list) => [...new Set(Array.isArray(list) ? list : [])].filter((c) => countryWords(c));
+/** The country and region codes in a list sent by the page; anything else is dropped. */
+const areas = (list) => [...new Set(Array.isArray(list) ? list : [])].filter((c) => placeWords(c));
 
 const PAGE = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -52,6 +53,7 @@ const PAGE = {
   '/map.js': ['map.js', 'text/javascript; charset=utf-8'],
   '/run.js': ['run.js', 'text/javascript; charset=utf-8'],
   '/world-map.json': ['world-map.json', 'application/json'],
+  ...Object.fromEntries([...new Set([...REGIONS.keys()].map((r) => r.slice(0, 2)))].map((c) => [`/regions/${c}.json`, [`regions/${c}.json`, 'application/json']])),
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
   '/schibsted-grotesk.woff2': ['schibsted-grotesk.woff2', 'font/woff2'],
 };
@@ -135,7 +137,7 @@ createServer((req, res) => {
     if (url.pathname === '/api/ai') return aiStatus().then((v) => json(200, v), failed);
     if (url.pathname === '/api/pipeline') {
       const fresh = url.searchParams.get('new') === '1' ? publicJob()?.result?.urls || [] : null;
-      return json(200, pipeline({ q: url.searchParams.get('q') || '', offset: Number(url.searchParams.get('offset')) || 0, urls: fresh, places: countries((url.searchParams.get('places') || '').split(',')) }));
+      return json(200, pipeline({ q: url.searchParams.get('q') || '', offset: Number(url.searchParams.get('offset')) || 0, urls: fresh, places: areas((url.searchParams.get('places') || '').split(',')) }));
     }
     if (url.pathname === '/api/search' && req.method === 'GET') return rulesState().then((rules) => json(200, { ...searchSettings(), rules }), failed);
     const ACTIONS = ['/api/ai/install', '/api/job/stop', '/api/find', '/api/auto', '/api/rate', '/api/tailor', '/api/search', '/api/cv/import', '/api/cv/save'];
@@ -148,8 +150,8 @@ createServer((req, res) => {
         try {
           if (url.pathname === '/api/ai/install') return json(200, installEngine());
           if (url.pathname === '/api/job/stop') return json(200, stopJob());
-          if (url.pathname === '/api/find') return json(200, runScan(countries(b?.places)));
-          if (url.pathname === '/api/auto') return json(200, runCountries(countries(b?.places)));
+          if (url.pathname === '/api/find') return json(200, runScan(areas(b?.places)));
+          if (url.pathname === '/api/auto') return json(200, runCountries(areas(b?.places)));
           if (url.pathname === '/api/rate') {
             const input = typeof b.input === 'string' ? b.input.trim() : '';
             if (input.length < 12 || input.length > 60000) return json(400, { ok: false, message: 'Paste the job link, or the whole job description.' });
