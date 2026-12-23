@@ -41,7 +41,7 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; }
 button:active:not(:disabled) { transform: translateY(1px); }
 /* Touch screens get 44px targets */
 @media (pointer: coarse) {
-  .hbtn, .ibtn, .tmore, #toast button { min-height: 44px; }
+  .hbtn, .ibtn, .tmore, #toast button, aside summary { min-height: 44px; }
   .form input[type=text], .form input[type=email], .form input[type=number], .form select { min-height: 44px; }
   .chips .chip button { width: 44px; height: 44px; }
   .ibtn, .hbtn.icon-only, #helpBtn { min-width: 44px; }
@@ -218,6 +218,11 @@ td.docs { padding-top: 8px; padding-bottom: 8px; }
 .dnote { margin: 6px 0 12px; color: var(--text); font-size: 13.5px; max-width: 70ch; }
 .dnote::before { content: "Note: "; color: var(--muted); font-weight: 600; }
 
+aside summary { display: flex; align-items: center; justify-content: space-between; list-style: none; }
+aside summary::-webkit-details-marker { display: none; }
+aside summary .ico { width: 15px; height: 15px; color: var(--muted); }
+aside summary:hover .ico { color: var(--text); }
+aside details[open] > summary .ico { transform: rotate(180deg); }
 aside { display: flex; flex-direction: column; gap: 20px; position: sticky; top: 16px; }
 /* Side panels sit on their own raised surface; the job list stays on the page */
 aside section { padding: 14px 16px; border: 0; border-radius: var(--radius); background: var(--panel); box-shadow: var(--lift); }
@@ -236,7 +241,7 @@ aside section { padding: 14px 16px; border: 0; border-radius: var(--radius); bac
 
 @media (max-width: 1100px) {
   main { grid-template-columns: 1fr; }
-  aside { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  aside { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
 }
 @media (max-width: 800px) { .tiles { grid-template-columns: repeat(4, 1fr); } .tile:nth-child(5) { border-left: 0; } .tile:nth-child(n+5) { border-top: 1px solid var(--line); } }
 @media (max-width: 760px) {

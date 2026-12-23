@@ -434,6 +434,11 @@ $('shade').onclick = closePreview;
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && preview) closePreview(); });
 
 // Activity = the tracker's status log, plus changes seen while this page is open.
+// Side panels fold, and this browser remembers which
+const folded = new Set(JSON.parse(localStorage.getItem('folded') || '[]'));
+function setFold(key, on) { folded[on ? 'add' : 'delete'](key); localStorage.setItem('folded', JSON.stringify([...folded])); }
+document.querySelectorAll('aside details').forEach((d) => { d.open = !folded.has(d.dataset.fold); d.ontoggle = () => setFold(d.dataset.fold, !d.open); });
+
 const seen = JSON.parse(localStorage.getItem('seenChanges') || '[]');
 const feedKeys = new Set();
 function renderFeed() {
