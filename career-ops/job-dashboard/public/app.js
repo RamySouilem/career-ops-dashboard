@@ -23,9 +23,9 @@ const SIGNALS = {
   interview_invite: ['Interview invite', 'Interview'],
   offer: ['Offer', 'Offer'],
   rejection: ['Rejection', 'Rejected'],
-  need_action: ['Needs your action', 'Responded'],
+  need_action: ['Action needed', 'Responded'],
   responded: ['Reply', 'Responded'],
-  auto_confirmation: ['Received confirmation', null],
+  auto_confirmation: ['Received', null],
 };
 // Stage = tracker status, moved forward by an email reply while the tracker still says Applied/Evaluated
 function stage(r) {
@@ -130,7 +130,7 @@ function renderRows() {
       : sig && !sig[1] ? `<div class="sig quiet">${icon('check')}${esc(sig[0])}</div>`
       : `<div class="sig"><span class="pill p-${esc(sig?.[1] || '')}">${icon('mail')}${esc(sig?.[0] || r.email)}</span></div>`;
     const fu = dueFollowup(r);
-    const follow = fu ? `<div class="sig"><span class="pill p-due">${icon('clock')}Follow up · applied ${fu.days} days ago</span></div>` : '';
+    const follow = fu ? `<div class="sig"><span class="pill p-due" title="Applied ${fu.days} days ago, no reply yet">${icon('clock')}Follow up · ${fu.days}d</span></div>` : '';
     const dim = ['Rejected', 'SKIP', 'Discarded'].includes(stage(r)) ? 'dim' : '';
     return `<tr class="row ${dim} ${flash.has(r.num) ? 'flash' : ''}" data-n="${r.num}" tabindex="0" aria-haspopup="dialog" title="Open ${esc(r.company)}">
       <td class="score ${r.score ? scoreCls(r.score) : ''}">${r.score ? r.score.toFixed(1) : '–'}</td>
@@ -140,7 +140,7 @@ function renderRows() {
       <td class="docs"><div class="dl">${links}${tools ? `<span class="tools">${tools}</span>` : ''}</div></td></tr>`;
   }).join('') || `<tr><td colspan="5" class="empty">${data.rows.length
     ? `No jobs match${$('q').value ? ` “${esc($('q').value)}”` : ' this filter'}.`
-    : `No jobs yet. Give career-ops a job posting to evaluate and it shows up here.${data.tracker ? ` (Looking for the tracker at <code>${esc(data.tracker)}</code>.)` : ''}`}</td></tr>`;
+    : `<span${data.tracker ? ` title="Tracker: ${esc(data.tracker)}"` : ''}>No jobs yet. Rate one to start.</span>`}</td></tr>`;
   // A row opens the job's panel: evaluation, documents, status and notes in one place
   $('rows').querySelectorAll('tr.row').forEach((tr) => {
     tr.onclick = (e) => {
@@ -311,7 +311,7 @@ async function flipSource(btn) {
     btn.className = `pill sw ${enabled ? 'on' : 'off'}`; btn.textContent = enabled ? 'On' : 'Off'; btn.setAttribute('aria-checked', String(enabled));
     const x = settingsData.search, count = (a) => `${a.filter((i) => i.enabled).length}<small> of ${a.length}</small>`;
     $('srcStats').innerHTML = `<div><b>${count(x.boards)}</b>Job boards on</div><div><b>${count(x.queries)}</b>Search queries on</div><div><b>${count(x.companies)}</b>Companies tracked</div>`;
-    toast(`${name} switched ${enabled ? 'on' : 'off'}. The next scan uses it.`);
+    toast(`${name} ${enabled ? 'on' : 'off'}`);
   } catch { toast('Could not reach the dashboard server.'); } finally { btn.disabled = false; }
 }
 const onOff = (on) => `<span class="pill ${on ? 'on' : 'off'}">${on ? 'On' : 'Off'}</span>`;
@@ -320,12 +320,11 @@ const src = (s, keys) => `<div class="src">${keys.map((k) => s.files[k]
   : k === 'custom' ? '<span>No <code>modes/_custom.md</code>: house rules are optional.</span>'
   : `<span>No <code>${esc({ portals: 'portals.yml', profile: 'config/profile.yml', cv: 'cv.md', rules: 'modes/_profile.md', custom: 'modes/_custom.md' }[k])}</code> yet: the setup questions create it.</span>`).join('')}</div>`;
 const tip = (...lines) => `<div class="tip">${lines.map((l) => `<p>${l}</p>`).join('')}</div>`;
-const HOWTO = 'Edit the file, or tell career-ops what to change in plain words. The next scan or evaluation uses it.';
+const HOWTO = 'To change it, edit the file or tell career-ops.';
 
 function settingsSearch(s) {
   const x = s.search;
-  let out = tip('Scans only look where this says to: the job boards, the web search queries and the company career pages that are switched on. The title filter then decides which listings get through.',
-    'Few results? Switch on more boards or queries for the countries you want, or add job titles. Too much noise? Add words to the negative title filter, or switch sources off.', 'Your answers below and the On and Off switches are saved to <code>config/profile.yml</code> and <code>portals.yml</code>. The next check uses them.') + src(s, ['portals'])
+  let out = tip('<b>Too few jobs?</b> Switch on more boards or add titles. <b>Too many?</b> Add words to the negative title filter.') + src(s, ['portals'])
     + `<details class="sec" open><summary><h2>What you're looking for</h2></summary><div id="searchBox"><p class="empty">Loading…</p></div></details>`;
   if (!x) return out;
   if (x.error) return out + `<p class="empty">${esc(x.error)}</p>`;
@@ -335,28 +334,25 @@ function settingsSearch(s) {
   const sec = (title, body, open) => `<details class="sec"${open ? ' open' : ''}><summary><h2>${title}</h2></summary><div>${body}</div></details>`;
   const sorted = (a) => [...a].sort((p, q) => q.enabled - p.enabled);
   out += sec('Job boards', items(sorted(x.boards), (i) => [i.provider, i.notes].filter(Boolean).join(' · '), 'boards'), true);
-  out += sec('Title filter', x.title_filter ? yv(x.title_filter) : '<p class="empty">No title filter: every title gets through.</p>', true);
-  out += sec('Location filter', x.location_filter ? yv(x.location_filter) : '<p class="empty">No location filter.</p>');
+  out += sec('Title filter', x.title_filter ? yv(x.title_filter) : '<p class="empty">None: every title gets through.</p>', true);
+  out += sec('Location filter', x.location_filter ? yv(x.location_filter) : '<p class="empty">None</p>');
   out += sec('Web search queries', items(sorted(x.queries), (i) => i.query, 'queries'));
   out += sec('Tracked companies', items(sorted(x.companies), () => '', 'companies'));
   return out;
 }
 function settingsProfile(s) {
   const p = s.profile;
-  return tip('Every job is scored against your target roles and archetypes, and against your location and salary terms. Change them when your search changes, and scores follow.',
-    '<b>Auto PDF score threshold:</b> jobs scoring at or above it get a tailored CV automatically. <b>Language:</b> the language reports and letters are written in.', HOWTO)
+  return tip('Every job is scored against this.', '<b>Auto PDF score threshold:</b> jobs at or above it get a tailored CV.', HOWTO)
     + src(s, ['profile'])
     + (!p ? '' : p.error ? `<p class="empty">${esc(p.error)}</p>` : Object.keys(p).length ? yv(p) : '<p class="empty">Nothing set yet.</p>');
 }
 function settingsSkills(s) {
-  return tip('Evaluations check each job requirement against your CV. A skill you have but haven\'t written down counts as a gap and lowers the score.',
-    'Add missing skills to your CV, or ask career-ops to run the <code>expand</code> mode, which looks for skills you forgot to list.', 'Have a newer CV? <button type="button" class="tmore" data-newcv>Upload it</button> and it replaces this one after you check it.')
+  return tip('A skill missing from your CV counts as a gap and lowers scores.', '<button type="button" class="tmore" data-newcv>Upload a newer CV</button>')
     + src(s, ['cv'])
     + (s.skills ? `<div class="md">${md(s.skills)}</div>` : s.files.cv ? '<p class="empty">No skills section found in cv.md (a heading with “Skills” in it).</p>' : '');
 }
 function settingsRules(s) {
-  return tip('Your salary targets, location policy, deal-breakers and how to frame your experience. Every score changes when this file changes.',
-    '<code>modes/_custom.md</code> holds your house rules: writing style, workflow and output preferences.', HOWTO)
+  return tip('Salary, location and deal-breakers. Changing them changes every score.', HOWTO)
     + src(s, ['rules', 'custom'])
     + (s.rules ? `<div class="md">${md(s.rules)}</div>` : '')
     + (s.custom ? `<details class="sec"><summary><h2>House rules (modes/_custom.md)</h2></summary><div class="md">${md(s.custom)}</div></details>` : '');
@@ -388,8 +384,8 @@ async function showSettings() {
 function openSettings(tab) {
   preview = { settings: true, tab: typeof tab === 'string' ? tab : 'search' };
   settingsData = null; // re-read the files each time the panel opens
-  $('dtitle').textContent = 'Settings that shape your results';
-  $('drole').textContent = 'From your career-ops files. What you\'re looking for and the On and Off switches can be changed here.';
+  $('dtitle').textContent = 'Settings';
+  $('drole').textContent = '';
   $('dtnote').hidden = true;
   $('dstatus').hidden = true;
   lastFocus = document.activeElement;
@@ -452,7 +448,7 @@ function renderFeed() {
     const r = byNum(e.num);
     const name = r ? `${esc(r.company)} – ${esc(r.role)}` : `#${e.num}`;
     return `<li${fresh ? ' class="new"' : ''}><span class="pill p-${esc(e.to)}">${esc(e.to)}</span> ${name}<div class="when">${esc(e.date.slice(0, 16).replace('T', ' '))}${e.from && e.from !== '-' ? ` · was ${esc(e.from)}` : ''}</div></li>`;
-  }).join('') || '<p class="empty">Nothing yet. When an application is sent, it shows up here within a few seconds.</p>';
+  }).join('') || '<p class="empty">Nothing yet.</p>';
 }
 
 const FEEDBACK = { sent: 'Feedback requested by email', draft: 'Feedback request saved as a Gmail draft', 'skipped-no-reply': 'No feedback request: sender does not take replies' };
@@ -468,7 +464,7 @@ function renderReplies() {
           <div>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer" title="Open in Gmail">${esc(m.subject || '(no subject)')}</a>` : esc(m.subject || '')}</div>
           <div class="when">${esc(String(m.date || '').slice(0, 16).replace('T', ' '))}${r ? ` · ${esc(r.role)}` : ''}</div>${FEEDBACK[m.feedback_request] ? `<div class="when">${FEEDBACK[m.feedback_request]}</div>` : ''}</li>`;
       }).join('')}</ul>`
-    : '<p class="empty">No replies yet. To see answers from companies here, <a href="#" data-email-help>link your email</a>.</p>';
+    : '<p class="empty">No replies yet. <a href="#" data-email-help>Link your email</a></p>';
   $('replies').querySelector('[data-email-help]')?.addEventListener('click', (e) => { e.preventDefault(); openSettings('email'); });
 }
 
@@ -514,7 +510,7 @@ async function load() {
     const text = await res.text();
     const dot = $('dot'); dot.classList.remove('off', 'tick'); void dot.offsetWidth; dot.classList.add('tick');
     if (text === dataJson) {
-      $('updated').textContent = `Live · checked ${new Date().toLocaleTimeString()} · ${emailLine(data.email)}`;
+      paintLive();
       loadSetup();
       return;
     }
@@ -526,12 +522,12 @@ async function load() {
     }
     prev = data; data = next; dataJson = text; diff(); render();
     $('dot').classList.remove('off');
-    $('updated').textContent = `${data.updated ? `Live · tracker changed ${new Date(data.updated).toLocaleString()}` : 'Live · no tracker yet'} · ${emailLine(data.email)}`;
+    paintLive();
     loadSetup(!prev || prev.rows.length !== data.rows.length);
     if (job?.state !== 'running' && !jobTimer) pollJob();
   } catch {
     $('dot').classList.add('off');
-    $('updated').textContent = 'Offline: is the dashboard server running?';
+    $('updated').textContent = 'Offline: start the dashboard';
   }
 }
 
@@ -622,7 +618,7 @@ function renderSetup() {
         ${s.done ? '' : `<p>${how}${why[s.key] ? ` <span class="warnline">Still the template: ${esc(why[s.key])}.</span>` : ''}</p>
         <button type="button" class="hbtn${s.key === next ? ' primary' : ''}" data-act="${s.key}">${label}</button>`}</div></li>`;
     }).join('')}</ol>`;
-  $('setupHide').onclick = () => { localStorage.setItem('setupHidden', '1'); renderSetup(); toast('Setup hidden. Settings has the email steps if you need them.'); maybeTour(); };
+  $('setupHide').onclick = () => { localStorage.setItem('setupHidden', '1'); renderSetup(); toast('Setup hidden'); maybeTour(); };
   el.querySelectorAll('[data-act]').forEach((b) => b.onclick = () => SETUP[b.dataset.act][2][1]());
 }
 async function copy(text) {
@@ -641,6 +637,12 @@ function ago(ms) {
   return `${d} ${d === 1 ? 'day' : 'days'} ago`;
 }
 const emailLine = (e) => data.demo ? 'sample email replies' : !e ? 'Email not linked' : e.kind === 'check' ? `email checked ${ago(e.at)}` : `last email reply ${ago(e.at)}`;
+// The dot already says live; the rest is in the tooltip
+function paintLive() {
+  const el = $('updated');
+  el.innerHTML = `<span role="img" aria-label="Email">${icon('mail')}</span> ${esc(!data.demo && data.email ? ago(data.email.at) : data.demo ? 'demo' : 'not linked')}`;
+  el.title = `${data.updated ? `Jobs changed ${new Date(data.updated).toLocaleString()}` : 'No jobs yet'} · ${emailLine(data.email)}`;
+}
 
 function settingsEmail(s) {
   const e = data.email;
@@ -664,14 +666,14 @@ function settingsEmail(s) {
 // First-visit tour, once (TOUR_VERSION bumps when it gains steps). The ? button replays it.
 const TOUR_VERSION = '3';
 const TOUR = [
-  ['.tile[data-t="Today"]', 'Start here each day', 'Jobs that need you now: replies to answer, follow-ups that are due, and applications ready to send. Click to filter the list.'],
-  ['#rateBtn', 'Rate a job', 'Paste a job link. The AI scores how well it fits you and adds it to this list.'],
-  ['#findBtn', 'Find new jobs', 'Checks your job boards for new postings. You pick the ones worth rating.'],
-  ['#rows tr[data-n] td.job', 'Open a job', 'Click a job to read its evaluation, CV and cover letter, make a CV for it, and change its status. A pop-up lets you undo a change.'],
-  ['#rows a[href*="linkedin.com"]', 'Ask for a referral', 'Jobs rated 4.0 or higher get this button: it searches LinkedIn for people you know at the company.'],
-  ['#archiveBtn', 'Keep the list clean', 'Archive applications that never got a reply. You see the list before anything changes.'],
-  ['#bellBtn', 'Hear about interviews', 'Turn on desktop alerts for interview invites and offers that the email check finds.'],
-  ['#settingsBtn', 'What shapes your results', 'What you\'re looking for, your job boards, CV and scoring rules. Change them here, and link your email.'],
+  ['.tile[data-t="Today"]', 'Start here each day', 'Replies, follow-ups and applications waiting for you.'],
+  ['#rateBtn', 'Rate a job', 'Paste a link. The AI scores how well it fits you.'],
+  ['#findBtn', 'Find new jobs', 'Checks your job boards. You pick what to rate.'],
+  ['#rows tr[data-n] td.job', 'Open a job', 'Its evaluation, documents and status.'],
+  ['#rows a[href*="linkedin.com"]', 'Ask for a referral', 'Finds people you know there on LinkedIn.'],
+  ['#archiveBtn', 'Keep the list clean', 'Archive applications with no reply. You check the list first.'],
+  ['#bellBtn', 'Hear about interviews', 'Desktop alerts for interviews and offers.'],
+  ['#settingsBtn', 'What shapes your results', 'Your search, job boards, CV, scoring and email.'],
 ];
 let touring = false;
 function maybeTour() {
@@ -736,7 +738,7 @@ $('staleGo').onclick = async () => {
     const out = await res.json().catch(() => ({}));
     if (!res.ok || !out.ok) { toast(`Could not archive${out.message ? `: ${out.message}` : '.'}`); previewStale(); return; }
     $('archiveDlg').close();
-    toast(`Archived ${out.closed} ${out.closed === 1 ? 'application' : 'applications'}. Tick "Show skipped and archived" to see ${out.closed === 1 ? 'it' : 'them'}.`);
+    toast(`Archived ${out.closed} ${out.closed === 1 ? 'application' : 'applications'}. Tick "Show archived" to see ${out.closed === 1 ? 'it' : 'them'}.`);
     load();
   } catch { toast('Could not reach the dashboard server.'); }
 };
@@ -921,7 +923,7 @@ $('poolQ').oninput = () => { clearTimeout(poolTimer); poolTimer = setTimeout(() 
 $('scanGo').onclick = async () => {
   if (await startJob('/api/find', {}, 'the check')) {
     $('findDlg').close();
-    toast('Checking your job boards. It can take a few minutes; the bar at the top shows how it goes.');
+    toast('Checking your job boards. Takes a few minutes.');
   }
 };
 
@@ -953,9 +955,9 @@ function searchForm(s, p) {
       <div class="f"><label for="${p}email">Email for applications</label><input type="email" id="${p}email" value="${esc(s.email)}" autocomplete="email"></div></div>
     <div class="f"><label for="${p}loc">Where you live</label><input type="text" id="${p}loc" value="${esc(s.location)}" placeholder="City, Country" autocomplete="address-level2"></div>
     <div class="f"><label for="${p}roles">Job titles to look for</label>${chips('roles', s.roles, `${p}roles`, 'Type a title, then press Enter')}
-      <p class="help">A posting's title must contain one of these. Shorter finds more: “Data Analyst” also finds “Senior Data Analyst”.</p></div>
+      <p class="help">Shorter finds more: “Data Analyst” also finds “Senior Data Analyst”.</p></div>
     <div class="f"><label for="${p}places">Where you want to work</label>${chips('places', s.places, `${p}places`, 'A country, a city, or Remote')}
-      <p class="help">Leave it empty to see jobs from anywhere.${s.otherPlaceRules?.length ? ` Your <code>portals.yml</code> also has other place rules (${esc(s.otherPlaceRules.join(', '))}); they stay as they are.` : ''}</p></div>
+      <p class="help">Empty means anywhere.${s.otherPlaceRules?.length ? ` Your <code>portals.yml</code> also has other place rules (${esc(s.otherPlaceRules.join(', '))}); they stay as they are.` : ''}</p></div>
     <div class="f"><label for="${p}remote">How you want to work</label><select id="${p}remote">${opts(WORK_STYLES, s.remote, 'Choose one')}</select></div>
     <div class="f"><label for="${p}min">Yearly salary you're aiming for, before tax</label>
       <div class="row"><input type="number" id="${p}min" min="0" step="1000" value="${s.compMin ?? ''}" placeholder="Lowest" aria-label="Lowest salary">
@@ -982,7 +984,7 @@ function bindSearchForm(root, p, onSaved) {
     btn.disabled = true; msg.textContent = 'Saving…';
     try {
       const out = await api('/api/search', body);
-      msg.textContent = out.changed ? 'Saved. The next check and every new rating use it.' : 'Nothing to change.';
+      msg.textContent = out.changed ? 'Saved' : 'Nothing to change.';
       settingsData = null; loadSetup(true);
       onSaved?.(out);
     } catch (err) { msg.textContent = `Not saved: ${err.message}`; } finally { btn.disabled = false; }
@@ -1007,7 +1009,7 @@ function paintWizard() {
     b.innerHTML = `<p><span class="spin" aria-hidden="true"></span> <b>${esc(cvJob.steps.at(-1) || 'Starting')}…</b> This takes a minute or two.</p>`
       + acts(close, '<button type="button" class="hbtn" data-z="stop">Stop</button>');
   } else if (wiz.step === 1 && cvJob?.state === 'done' && cvJob.result?.markdown && wiz.done !== cvJob.id) {
-    b.innerHTML = `<p>This is your CV as career-ops will read it. Check the names, dates and numbers: ratings and tailored CVs use only what's written here.</p>
+    b.innerHTML = `<p>Check the names, dates and numbers. Everything is built from this.</p>
       <div class="cvprev md">${md(cvJob.result.markdown)}</div>`
       + acts('<button type="button" class="tmore" data-z="again">Use another file</button>', '<button type="button" class="hbtn primary" data-z="save">Save as my CV</button>');
   } else if (wiz.step === 1) {
@@ -1022,7 +1024,7 @@ function paintWizard() {
       + acts(close, hasCv ? '<button type="button" class="tmore" data-z="skip">Skip</button>' : '', '<button type="button" class="hbtn primary" id="wizRead" data-z="read">Read my CV</button>');
     paintAi('aiNote2', 'wizRead');
   } else if (wiz.step === 2) {
-    b.innerHTML = '<p>Answer what you know. You can change all of it later in Settings.</p><div id="wizForm"><p class="empty">Loading…</p></div>'
+    b.innerHTML = '<p>You can change this later in Settings.</p><div id="wizForm"><p class="empty">Loading…</p></div>'
       + acts('<button type="button" class="tmore" data-z="back">Back</button>', close);
     api('/api/search').then((s) => {
       // A CV just read suggests titles and a place, until you have your own
@@ -1034,7 +1036,7 @@ function paintWizard() {
     }).catch((e) => { $('wizForm').innerHTML = `<p class="empty">Could not read your settings: ${esc(e.message)}</p>`; });
   } else {
     b.innerHTML = `<p>Your search is set.${wiz.rules.length ? ` Your scoring rules now have your ${esc(wiz.rules.join(', ').toLowerCase())}.` : ''}</p>
-      <p>Next, check your job boards for new postings and pick the ones worth rating, or rate a job you already found.</p>
+      <p>Next, find new jobs or rate one you already have.</p>
       <p class="help">Ratings work as they are. To make them sharper, ask career-ops in your AI tool: “Personalize my _profile.md from my CV”. It fills in how to present your experience.</p>`
       + acts(close, '<button type="button" class="hbtn" data-z="find">Find new jobs</button>', '<button type="button" class="hbtn primary" data-z="rate">Rate a job</button>');
   }
