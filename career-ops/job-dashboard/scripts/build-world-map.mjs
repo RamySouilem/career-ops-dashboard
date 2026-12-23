@@ -4,20 +4,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { project } from './equal-earth.mjs';
 
 const topo = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const { scale, translate } = topo.transform;
 const arcs = topo.arcs.map((arc) => { let x = 0, y = 0; return arc.map(([dx, dy]) => [(x += dx) * scale[0] + translate[0], (y += dy) * scale[1] + translate[1]]); });
 
-// Equal Earth (Šavrič, Patterson, Jenny 2018), fitted to a 1000-wide drawing
-const equalEarth = ([lon, lat]) => {
-  const t = Math.asin(Math.sqrt(3) / 2 * Math.sin(lat * Math.PI / 180)), t2 = t * t, t6 = t2 ** 3;
-  return [2 * Math.sqrt(3) * lon * Math.PI / 180 * Math.cos(t) / (3 * (9 * 0.003796 * t6 * t2 + 7 * 0.000893 * t6 + 3 * -0.081106 * t2 + 1.340264)),
-    -t * (0.003796 * t6 * t2 + 0.000893 * t6 - 0.081106 * t2 + 1.340264)];
-};
-const K = 500 / equalEarth([180, 0])[0], TOP = equalEarth([0, 84])[1] * K;
 const round = (n) => Math.round(n * 10) / 10;
-const xy = (p) => { const [x, y] = equalEarth(p); return [round(x * K + 500), round(y * K - TOP)]; };
+const xy = (p) => { const [x, y] = project(p); return [round(x), round(y)]; };
 
 // Country code from the English name; Natural Earth shortens some names
 const names = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' });

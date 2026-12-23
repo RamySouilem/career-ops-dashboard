@@ -404,6 +404,8 @@ dl.kv dl.kv { grid-template-columns: minmax(100px, max-content) 1fr; }
 #worldMap [data-p] { cursor: pointer; }
 #worldMap [data-p]:hover { stroke: var(--text); stroke-width: 1; }
 #worldMap .on { stroke: var(--mark); stroke-width: 2.25; }
+#worldMap .edge { fill: none; stroke: var(--mark); stroke-width: 2.25; pointer-events: none; }
+#worldMap .region { display: none; } #worldMap.near .region.open { display: inline; }
 #worldMap .spot { display: none; }
 #worldMap .spot.has { display: inline; stroke: var(--m4); stroke-width: 9; stroke-linecap: round; }
 #worldMap .spot.has:hover { stroke: var(--text); stroke-width: 11; } #worldMap .spot.on { stroke: var(--mark); stroke-width: 11; }
@@ -429,6 +431,7 @@ dl.kv dl.kv { grid-template-columns: minmax(100px, max-content) 1fr; }
 .place { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; color: var(--text); font: 13px/1.3 var(--sans); text-align: left; padding: 5px 8px; border-radius: var(--radius); }
 .mapbox[hidden] + .places .place { width: auto; }
 .place b { margin-left: auto; font-weight: 500; color: var(--muted); }
+.place.sub { padding-left: 26px; }
 .place:hover { background: var(--chip); }
 .place[aria-pressed="true"] { background: var(--text); color: var(--bg); }
 .place[aria-pressed="true"] b { color: inherit; }

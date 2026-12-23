@@ -126,12 +126,12 @@ export function state() {
     const cs = slug(r.company);
     const cv = app?.cv || (cs && [...cvs].reverse().find((f) => f.includes(`-${cs}`))) || null;
     const report = reportPath && existsSync(join(ROOT, reportPath)) ? reportPath : null;
-    const { countries, remote } = reportCountries(report);
+    const { countries, regions, remote } = reportCountries(report);
     return {
       num: r.num, date: r.date, company: r.company, role: r.role,
       score: parseScore(r.score) || null, status: canonicalStatus(r.status), notes: r.notes,
       url: r.url || null, report,
-      countries, remote, // for the map filter
+      countries, regions, remote, // for the map filter
       cv, cover: app?.cover || null, prep: app?.notes || null, folder: app?.folder || null,
       hasFolder: Boolean(app || byCompany.get(cs)),
       email: null,

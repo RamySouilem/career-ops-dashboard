@@ -21,7 +21,7 @@ export function pipeline({ q = '', limit = 50, offset = 0, urls = null, places =
   // The scan reports a link as found; pipeline.md has it without its utm_ tracking tags
   const plain = (u) => u.replace(/([?&])utm_[^&#]*/g, '$1').replace(/&{2,}/g, '&').replace(/\?&/, '?').replace(/[?&](?=#|$)/, '');
   if (urls) { const want = new Set(urls.map(plain)); items = items.filter((i) => want.has(plain(i.url))); }
-  if (places.length) items = items.filter((i) => jobPlace(i.location).countries.some((c) => places.includes(c)));
+  if (places.length) items = items.filter((i) => { const at = jobPlace(i.location); return [...at.countries, ...at.regions].some((c) => places.includes(c)); });
   const needle = q.trim().toLowerCase();
   if (needle) items = items.filter((i) => `${i.company} ${i.title} ${i.location}`.toLowerCase().includes(needle));
   items.sort((a, b) => String(b.posted).localeCompare(String(a.posted)));

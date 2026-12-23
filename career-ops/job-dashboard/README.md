@@ -83,7 +83,7 @@ One task runs at a time. A bar under the header says what it is doing in plain w
 ### Each job
 
 - **Jobs:** every row of `data/applications.md`, sorted by stage and rating. Statuses are read the way career-ops reads them, so `applied`, `**Applied**` and translated statuses such as `Aplicado` all count as Applied. Search covers company, role and notes. Click a row (or press Enter on it) to open its panel.
-- **Map:** countries are shaded by how many jobs they have. Click one or more, on the map or in the list beside it, to see only the jobs there; the Europe button, the + and − buttons and the mouse wheel zoom, and dragging moves it. **Remote, wider area** holds jobs open across a region or anywhere, and **No country given** the rest. The country comes from the location line of the evaluation, and a job in two countries counts in both. The counts follow your other filters.
+- **Map:** countries are shaded by how many jobs they have. Click one or more, on the map or in the list beside it, to see only the jobs there; the Europe button, the + and − buttons and the mouse wheel zoom, and dragging moves it. **Remote, wider area** holds jobs open across a region or anywhere, and **No country given** the rest. The country comes from the location line of the evaluation, and a job in two countries counts in both. In 16 countries, picking one opens its regions, such as Bavaria or North Holland, in the list and, zoomed in, on the map. A job is in a region only when its location names it or one of its larger cities; the lists are in `lib/regions.mjs`. The counts follow your other filters.
 - **Search a country:** pick countries on the map, including ones with no jobs yet, and press **Only find**. It shows the jobs from earlier checks that are there, and can check your job boards for that place only. It uses a temporary copy of `portals.yml` with the location filter narrowed, so your settings don't change. The career-ops Map is left out of these checks.
 - **Documents:** the evaluation, CV, cover letter and prep notes open in the panel. PDFs show inline, and the evaluation is rendered as a summary (score, verdict, strengths, gaps, requirement match) followed by the full report. The folder link opens the job's folder in your file manager.
 - **Change a status:** pick the new status in the panel, with an optional note. `set-status.mjs --source web` makes the change and logs it, and refuses if the tracker changed since you opened the job. The pop-up has an Undo button.
@@ -190,12 +190,13 @@ job-dashboard/
 │   ├── search.mjs      what you're looking for (line-by-line YAML edits) and jobs waiting to be rated
 │   ├── engine.mjs      long tasks: scan, and AI runs through career-ops' web app
 │   ├── places.mjs      which countries a job is in, for the map
+│   ├── regions.mjs     the regions inside a country, and their cities
 │   ├── auto.mjs        find, rate and apply: the run, its rules and its memory
 │   ├── apply.mjs       the CV and letter for one job, and its application form
 │   ├── ai.mjs          one question to Claude Code, with no tools or only a browser
 │   ├── demo-run.mjs    the pretend run of the demo
 │   └── cv-fix.mjs      gets Make my CV past the fact check and the page limit
-├── public/             the page: index.html, app.css, app.js, map.js, run.js, world-map.json, the font and icon (no build step, no framework)
+├── public/             the page: index.html, app.css, app.js, map.js, run.js, world-map.json, regions/, the font and icon (no build step, no framework)
 ├── scripts/            double-click launchers and the Windows installer
 ├── docs/               screenshots, the brand and the Gmail check prompt
 ├── demo/               made-up sample data for --demo

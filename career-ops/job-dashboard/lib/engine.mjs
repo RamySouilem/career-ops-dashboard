@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { load as loadYaml, dump as dumpYaml } from 'js-yaml';
 import { CODE, ROOT, PORT, last, read } from './context.mjs';
-import { countryWords } from './places.mjs';
+import { placeName, placeWords } from './places.mjs';
 import { keepCvHtml, factCheck, findings, withRunNote, clearRunNote, repairAndRender, cvOutcome } from './cv-fix.mjs';
 
 // A CV run the dashboard didn't see to the end (a crash, a restart) may have left its note
@@ -218,7 +218,7 @@ export function runAi(kind, input, title, meta) {
 
 /** portals.yml for a search in only these countries: the same boards, companies and job titles. */
 export function portalsFor(portals, codes) {
-  const words = codes.flatMap(countryWords);
+  const words = codes.flatMap(placeWords), countries = [...new Set(codes.map((c) => c.slice(0, 2)))];
   const { workplace_policy } = portals.location_filter || {};
   return {
     ...portals,
@@ -226,7 +226,7 @@ export function portalsFor(portals, codes) {
     location_filter: { ...(workplace_policy && { workplace_policy }), allow: words, strict: true, remote_title_fallback: false },
     // Welcome to the Jungle is asked for certain countries; ask for these instead
     job_boards: (portals.job_boards || []).map((b) => (/offices\.country_code:/.test(b?.wttj?.filters || '')
-      ? { ...b, wttj: { ...b.wttj, filters: codes.map((c) => `offices.country_code:${c}`).join(' OR ') } } : b)),
+      ? { ...b, wttj: { ...b.wttj, filters: countries.map((c) => `offices.country_code:${c}`).join(' OR ') } } : b)),
     // The career-ops Map remembers how far it has read, so what this search turns away
     // would never come up in your normal one. Leave the Map to that.
     index: 'off',
@@ -261,7 +261,7 @@ export async function scanBoards(j, codes = []) {
     });
   } finally { if (tmp) rmSync(tmp, { recursive: true, force: true }); }
 }
-export const placeNames = (codes) => codes.map((c) => countryWords(c)[0]).join(', ');
+export const placeNames = (codes) => codes.map(placeName).join(', ');
 export function runScan(codes = []) {
   const j = begin('scan', codes.length ? `Find new jobs: ${placeNames(codes)}` : 'Find new jobs', { places: codes });
   scanBoards(j, codes).then((r) => finish(j, r), (e) => fail(j, e));
