@@ -8,6 +8,7 @@
   --mark: #ff6536; --on-mark: #081114; --accent: #ff8561;
   --bg: #0f2025; --panel: #162b31; --text: #f1f4f4; --muted: #a5b6bb; --line: #26404a; --rule: #55707a;
   --good: #3fc6a0; --warn: #e8c35a; --bad: #fe8185; --chip: #1c343c; --shade: #050c0ecc;
+  --lift: 0 1px 2px #0004, 0 6px 18px #0003;
   --sans: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   /* Mono is only for code and commands */
   --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
@@ -20,6 +21,7 @@
   --mark: #e8481a; --on-mark: #081114; --accent: #b43206;
   --bg: #eef1ee; --panel: #fbfcfb; --text: #121e21; --muted: #4c585b; --line: #d2d9d5; --rule: #84928f;
   --good: #08705a; --warn: #775800; --bad: #b3303e; --chip: #e0e6e2; --shade: #121e2180;
+  --lift: 0 1px 2px #121e2114, 0 6px 18px #121e2114;
   color-scheme: light;
 }
 * { box-sizing: border-box; }
@@ -148,8 +150,8 @@ pre.prompt { white-space: pre-wrap; font: 12px/1.5 var(--mono); background: var(
 .dstatus .hbtn { padding: 7px 12px; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 
-main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; padding: 0 28px 48px; align-items: start; }
-/* Sections are columns of type under a heavy rule, not boxes */
+main { display: grid; grid-template-columns: minmax(0, 1fr) 344px; gap: 32px; padding: 0 28px 48px; align-items: start; }
+/* Main sections are columns of type under a heavy rule; only the side panels are raised */
 section { border-top: 1px solid var(--rule); }
 .bar { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .bar h2, aside h2 { font: 700 19px/1.2 var(--sans); margin: 0; }
@@ -216,8 +218,9 @@ td.docs { padding-top: 8px; padding-bottom: 8px; }
 .dnote { margin: 6px 0 12px; color: var(--text); font-size: 13.5px; max-width: 70ch; }
 .dnote::before { content: "Note: "; color: var(--muted); font-weight: 600; }
 
-aside { display: flex; flex-direction: column; gap: 28px; position: sticky; top: 16px; }
-aside section { padding: 12px 0 0; }
+aside { display: flex; flex-direction: column; gap: 20px; position: sticky; top: 16px; }
+/* Side panels sit on their own raised surface; the job list stays on the page */
+aside section { padding: 14px 16px; border: 0; border-radius: var(--radius); background: var(--panel); box-shadow: var(--lift); }
 .feed { list-style: none; margin: 8px 0 0; padding: 0; max-height: min(38vh, 400px); overflow: auto; }
 .feed li { padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
 .feed li:last-child { border: 0; }
