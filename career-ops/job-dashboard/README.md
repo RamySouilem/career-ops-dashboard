@@ -1,14 +1,16 @@
-# Job dashboard
+# Shortlist, the job dashboard
 
-A local web page for running your career-ops job search without a terminal: find new jobs, have the AI rate them, get a tailored CV for the good ones, and follow every application from the first rating to the offer, with email replies on each job.
+A local web page for running your career-ops job search without a terminal: find new jobs, have the AI rate them, get a tailored CV for the good ones or let it apply for you, and follow every application from the first rating to the offer, with email replies on each job.
 
 It reads the files career-ops already writes, and changes them only when you press a button, always through career-ops' own scripts or the same rules they follow. See [What it changes](#what-it-changes).
 
-![Dashboard with stage counts, the job list and email reply badges](docs/screenshots/dashboard.png)
+![Dashboard with stage counts, the job map, the job list and email reply badges](docs/screenshots/dashboard.png)
 
 | Evaluation panel | Settings | First-visit tour |
 |---|---|---|
 | ![Evaluation rendered as score, strengths, gaps and requirement match](docs/screenshots/evaluation.png) | ![Settings panel with what you're looking for and On and Off switches](docs/screenshots/settings.png) | ![A tour hint pointing at a button](docs/screenshots/tour.png) |
+
+![A finished Find, rate and apply run for Germany, with one job that needs you](docs/screenshots/auto-apply.png)
 
 | Setup (fresh install) | Light theme | Phone |
 |---|---|---|

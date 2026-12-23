@@ -1,10 +1,10 @@
-# career-ops dashboard
+# <picture><source media="(prefers-color-scheme: dark)" srcset="career-ops/job-dashboard/docs/brand/logo-dark.svg"><img src="career-ops/job-dashboard/docs/brand/logo-light.svg" alt="Shortlist" height="56"></picture>
 
-**Run an AI-assisted job search from one page in your browser, with no terminal.** Find jobs on the boards you pick, have the AI rate each one against your CV, get a CV tailored to the good ones, and follow every application until the offer, with replies from your inbox on each job.
+**Run your job search from one page in your browser, with no terminal.** Pick a country, and Shortlist finds the jobs there, rates each one against your CV, and applies to the good ones. Or take it one job at a time. Replies from your inbox land on each job.
 
-This is [career-ops](https://github.com/career-ops-hq/career-ops), the open-source AI job search agent, plus a dashboard and installers made for people who don't use a command line. career-ops does the work (searching, scoring, writing CVs, tracking); the dashboard puts buttons on it.
+Shortlist is a dashboard for [career-ops](https://github.com/career-ops-hq/career-ops), the open-source AI job search agent, with installers for people who don't use a command line. career-ops does the searching, scoring, CV writing and tracking; Shortlist puts buttons on it, and adds the map and the applying.
 
-![The dashboard: what needs you today, stage counts, and the job list with ratings and email replies](career-ops/job-dashboard/docs/screenshots/dashboard.png)
+![The dashboard: what needs you today, stage counts, a map of your jobs, and the job list with ratings and email replies](career-ops/job-dashboard/docs/screenshots/dashboard.png)
 
 *All screenshots use made-up demo data.*
 
@@ -12,6 +12,8 @@ This is [career-ops](https://github.com/career-ops-hq/career-ops), the open-sour
 
 | | |
 |---|---|
+| **Find, rate and apply** | Pick countries on the map and press one button. It finds jobs there, rates them, and **sends an application, without asking first,** for each one rated above 3. It hands you the forms it can't finish. Needs [extra setup](#before-you-let-it-apply). |
+| **See where the jobs are** | A map of your jobs by country. Click a country to see only the jobs there. |
 | **Find new jobs** | One button checks the job boards, searches and companies you switched on, and lists what's new since last time. No AI is used, so it costs nothing. |
 | **Rate a job** | Paste a job link or description. The AI reads it next to your CV and scores the fit from 1 to 5, with strengths, gaps, and how each requirement matches. Below 4, it tells you so. |
 | **Make my CV for this job** | A CV rewritten for that posting from the facts in your own CV, saved as a PDF. It reorders and rephrases; it never invents experience. |
@@ -19,6 +21,8 @@ This is [career-ops](https://github.com/career-ops-hq/career-ops), the open-sour
 | **See what needs you today** | Interview invites and offers from your email, follow-ups that are due, and applications ready to send. |
 | **Get a referral** | Top-rated jobs get a button that searches LinkedIn for people you know at that company. |
 | **Keep it tidy** | Archive applications that never got an answer, after you review the list. |
+
+![A finished run for Germany: 7 jobs found, 4 rated, 2 applied to, and one that needs you because of a CAPTCHA](career-ops/job-dashboard/docs/screenshots/auto-apply.png)
 
 | Evaluation | Settings | Phone |
 |---|---|---|
@@ -29,7 +33,7 @@ This is [career-ops](https://github.com/career-ops-hq/career-ops), the open-sour
 You need:
 
 - A Windows 10 or 11 PC, or a Mac.
-- A paid Claude plan (Pro or Max) for the AI parts: rating jobs, writing CVs and reading your CV. The installer sets up Claude Code, the app career-ops uses to talk to Claude, and asks you to sign in once. Finding jobs and tracking work without it.
+- A paid Claude plan (Pro or Max) for the AI parts: rating jobs, writing CVs, applying and reading your CV. The installer sets up Claude Code, the app career-ops uses to talk to Claude, and asks you to sign in once. Finding jobs and tracking work without it.
 - About 1 GB of free space and 10 minutes.
 
 ### 1. Download
@@ -58,7 +62,7 @@ Double-click **Job search** on your desktop. The dashboard opens in your browser
 
 ### Just looking?
 
-After installing, you can try it with sample data first: open a terminal in the `career-ops` folder and run `npm run jobs:demo`. Nothing in the demo can change a file.
+After installing, you can try it with sample data first: open a terminal in the `career-ops` folder and run `npm run jobs:demo`. It uses made-up jobs on a temporary copy. **Find, rate and apply** does a pretend run there and sends nothing.
 
 ## Your first 15 minutes
 
@@ -79,13 +83,23 @@ A short tour points out the rest. Press `?` any time to see it again.
 3. For a job rated 4 or higher, open it and press **Make my CV for this job**.
 4. Apply on the company's site yourself, then set the job to **Applied**.
 
-career-ops never sends an application for you. It prepares everything, and you decide what goes out.
+Or let it do all of that: pick a country on the map and press **Find, rate and apply**.
+
+## Before you let it apply
+
+**Find, rate and apply** is the only button that sends applications. The others prepare things, and you decide what goes out.
+
+- **It doesn't ask first.** It applies to every job it rates above 3, once per company, with your CV, contact details and saved answers. Try it in the [demo](#just-looking) first.
+- **It stops for you** at a CAPTCHA, an emailed code, a sign-in, or a question your saved answers don't cover. Those jobs are listed under **Needs you**, with the form link and the finished files.
+- **It needs files the installer doesn't make:** a LaTeX CV and cover letter (`resume.tex`, `cover-letter.tex`), your answers to common questions (`data/application-answers.md`), and LaTeX itself (`pdflatex`). [What they must contain](career-ops/job-dashboard/README.md#how-a-run-applies).
+- **It takes a while.** Each rating takes several minutes and uses your Claude plan. Press Stop any time; pressing the button again for the same countries carries on.
 
 ## Your data stays on your computer
 
 - Your CV, ratings, applications and settings are plain files in the folder you unzipped. You can open, back up or delete them like any other file.
 - The dashboard answers only your own computer, not other devices or websites.
 - The AI parts send the job posting and your CV to Claude, under your own Claude account, to do the rating or the CV. Finding jobs contacts the job boards you switched on.
+- **Find, rate and apply** also gives Claude your contact details and saved answers, and sends them with your CV to the companies it applies to.
 - Email: the dashboard never reads your mailbox. If you link Gmail, a check you schedule in the Claude app reads job replies and writes them to a file the dashboard shows. You set it up, and you can turn it off.
 
 ## When something goes wrong
@@ -114,7 +128,7 @@ Everything in `career-ops/` apart from `job-dashboard/` and those three `package
 ```bash
 cd career-ops
 npm install
-npm run jobs:demo        # sample data, nothing writable
+npm run jobs:demo        # sample data, on a temporary copy
 npm run jobs:dashboard   # your data
 npm run jobs:test
 ```
@@ -125,7 +139,7 @@ How it fits together:
 
 - The dashboard reads the files career-ops writes (`data/applications.md`, `reports/`, `output/`, `config/profile.yml`, `portals.yml`) and follows career-ops' data root rules.
 - Every change goes through career-ops' own scripts (`set-status.mjs`, `close-stale.mjs`, `scan.mjs`) or edits one YAML key at a time, keeping your comments.
-- AI runs go through career-ops' web app (`web/`), which the dashboard starts on the next port up. That app grants the AI only the tools each kind of run needs, so the dashboard never starts an AI tool with more access than career-ops itself gives it.
+- AI runs go through career-ops' web app (`web/`), which the dashboard starts on the next port up. That app grants the AI only the tools each kind of run needs, so those runs get no more access than career-ops itself gives them. **Find, rate and apply** also starts Claude Code itself, with no tools, or with only a browser window for the form.
 
 For career-ops itself (every mode, the CLI workflow, scoring, the tracker), read [the career-ops README](career-ops/README.md) and [its docs](https://career-ops.org/docs).
 
