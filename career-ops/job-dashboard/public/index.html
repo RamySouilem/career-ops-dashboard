@@ -73,14 +73,14 @@
   </section>
 
   <aside>
-    <section>
-      <h2>Live activity</h2>
+    <section><details data-fold="activity" open>
+      <summary><h2>Live activity</h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
       <ul class="feed" id="feed"></ul>
-    </section>
-    <section>
-      <h2>Email replies</h2>
+    </details></section>
+    <section><details data-fold="replies" open>
+      <summary><h2>Email replies</h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
       <div id="replies"></div>
-    </section>
+    </details></section>
   </aside>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
