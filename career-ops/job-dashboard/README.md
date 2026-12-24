@@ -215,6 +215,11 @@ The dashboard's own name is **Shortlist**: a page of job listings in ink, and on
 - New screens use the colour variables at the top of `app.css`, never colours of their own.
 - **Every block is a raised card**, on `--panel` with the soft `--lift` shadow.
 - **Few words.** An icon replaces a label only where it is clear on its own, and always has a tooltip and a screen-reader name. Details go in the tooltip.
+- **Show the few that matter, the rest on request.** Side lists start with six, a run's counts open their lists, a job's extra tools appear when you point at it, and a status starts with its usual next steps.
+- **Every press answers at once** (`busy()`): the button spins until its work is done. What loads shows its shape (`skeleton()`), and a job's evaluation is fetched when you point at it.
+- **A status change shows before it is saved** and goes back if saving fails. **Applied** is the exception: it shows only once it is saved.
+- **Progress is real.** The run's bar, times and "about 3 h left" come from the jobs it has finished; nothing is staged.
+- **Accept what people type.** `65k` and `€65.000` are the same salary, a link works without `https://`, and searches ignore accents and word order.
 
 The logo, palette and font licence are in `docs/brand/`, made with [brand-identity-skill](https://github.com/fatihaydost/brand-identity-skill). It opens in dark mode; the sun button switches to light, and the page remembers your choice. Figures count up and new activity slides in, ideas from [React Bits](https://reactbits.dev) rewritten in plain CSS and JavaScript. Motion is off when your system asks for reduced motion.
 
