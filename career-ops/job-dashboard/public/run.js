@@ -1,9 +1,9 @@
-// The progress of "Find, rate and apply" (lib/auto.mjs): four stages with their counts, what is
-// happening now, and where every job stands, with the ones that need you first.
+// The progress of "Find, rate and apply" (lib/auto.mjs): one bar, the jobs in hand,
+// the ones that need you, and a count for the rest that opens into its list.
 // Loaded before app.js, whose helpers it uses once the page has data.
 const NOW = { rating: 'Rating', writing: 'Writing CV', applying: 'Filling form', 'to-apply': 'To apply' };
 const YOU = new Set(['needs-you', 'unsure']);
-const runView = { id: null, html: {}, told: '' };
+const runView = { id: null, html: {}, told: '', list: null, all: false }; // list: the count that is open
 
 /** Where a job stands now: once your list says you applied, it no longer waits on you. */
 function runState(i) {
@@ -11,22 +11,34 @@ function runState(i) {
   return YOU.has(i.state) && row && !['Evaluated', 'SKIP'].includes(row.status) ? (row.status === 'Discarded' ? 'closed' : 'applied') : i.state;
 }
 const runScore = (i) => (i.score ? `<b class="num ${scoreCls(i.score)}">${esc(i.score)}</b>` : '');
-const runName = (i) => `<span class="co">${esc(i.company || 'Company not given')}</span> <span class="sub" title="${esc(i.title)}">${esc(i.title)}</span>`;
-const FILE_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4M9 12h6M9 16h6"/></svg>';
-const runLinks = (i) => `${i.num ? `<button type="button" class="ibtn" data-open="${i.num}" aria-label="Evaluation of ${esc(i.company)}" title="Evaluation">${FILE_ICON}</button>` : ''}${safeUrl(i.url) ? `<a class="ibtn" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="Posting at ${esc(i.company)}" title="Posting">${icon('external')}</a>` : ''}`;
+const runName = (i) => {
+  const name = `<span class="co">${esc(i.company || 'Company not given')}</span> <span class="sub" title="${esc(i.title)}">${esc(i.title)}</span>`;
+  return i.num ? `<button type="button" class="rname" data-open="${i.num}" title="Open the evaluation">${name}</button>` : name;
+};
+const runLink = (i) => (safeUrl(i.url) ? `<a class="ibtn" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="Posting at ${esc(i.company)}" title="Posting">${icon('external')}</a>` : '');
 
 function runYou(i) {
-  const unsure = i.state === 'unsure';
-  return `<li><div class="rhead">${runName(i)}</div>${runScore(i)}<span class="rlinks">${runLinks(i)}</span>
-    <p>${unsure ? '<b>May already be sent.</b> Check your email first. ' : ''}${esc(i.why || '')}</p>
-    ${i.questions?.length ? `<ul class="rask">${i.questions.map((q) => `<li>${esc(q)}</li>`).join('')}</ul>` : ''}
-    <div class="racts">${safeUrl(i.formUrl || i.url) ? `<a class="hbtn" href="${esc(i.formUrl || i.url)}" target="_blank" rel="noopener">${icon('external')}Form</a>` : ''}
-      ${i.folder ? `<button type="button" class="hbtn" data-folder="${esc(i.folder)}/cv.pdf" data-co="${esc(i.company)}" title="CV and letter">${icon('folder')}CV</button>` : ''}
-      ${i.num ? `<button type="button" class="hbtn" data-sent="${i.num}" title="I've applied">${icon('check')}I applied</button>` : ''}</div></li>`;
+  const unsure = i.state === 'unsure', form = safeUrl(i.formUrl || i.url), asks = i.questions || [];
+  const list = `<ul class="rask">${asks.map((q) => `<li>${esc(q)}</li>`).join('')}</ul>`;
+  return `<li><div class="rhead">${runName(i)}</div>${runScore(i)}
+    ${unsure ? `<p title="${esc(i.why || '')}"><b>May already be sent.</b> Check your email first.</p>` : `<p>${esc(i.why || '')}</p>`}
+    ${!asks.length ? '' : asks.length < 3 ? list : `<details class="rmore"><summary>${asks.length} questions</summary>${list}</details>`}
+    <div class="racts">${form ? `<a class="hbtn" href="${esc(form)}" target="_blank" rel="noopener">Open form</a>` : ''}
+      ${i.num ? `<button type="button" class="hbtn" data-sent="${i.num}" title="Marks it as applied in your list">${icon('check')}I applied</button>` : ''}
+      ${i.folder ? `<button type="button" class="ibtn" data-folder="${esc(i.folder)}/cv.pdf" data-co="${esc(i.company)}" aria-label="CV and letter for ${esc(i.company)}" title="CV and letter">${icon('folder')}</button>` : ''}</div></li>`;
 }
-const runLine = (i, note, mark = '') => `<li><div class="rhead">${runName(i)}<span class="rnote">${mark}${note}</span></div>${runScore(i)}<span class="rlinks">${runLinks(i)}</span></li>`;
-const runTime = (j) => { const m = Math.floor(((j.endedAt || Date.now()) - j.startedAt) / 6e4); return m < 1 ? '<1 min' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+const runLine = (i, note, mark = '') => `<li><div class="rhead">${runName(i)}<span class="rnote">${mark}${note}</span></div>${runScore(i)}${runLink(i)}</li>`;
+const minutes = (ms) => { const m = Math.floor(ms / 6e4); return m < 1 ? '<1 min' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 const runBtn = (act, title, path) => `<button type="button" class="ibtn" data-run="${act}" aria-label="${title}" title="${title}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${path}</svg></button>`;
+
+/** Time left at the pace this run really has: the gaps between the jobs it finished. Null until it has finished four. */
+function runLeft(items, left, since) {
+  const ends = items.filter((i) => ENDED.has(i.state) && i.at > since).map((i) => i.at).sort((a, b) => a - b);
+  if (ends.length < 4 || !left) return null;
+  const min = (ends.at(-1) - ends[0]) / (ends.length - 1) * left / 6e4;
+  return min < 55 ? `about ${Math.max(5, Math.round(min / 5) * 5)} min left` : `about ${Math.round(min / 60)} h left`;
+}
+const ENDED = new Set(['rated', 'failed', 'applied', 'closed', 'needs-you', 'unsure']);
 
 function renderRun(job) {
   const el = $('run');
@@ -34,54 +46,63 @@ function renderRun(job) {
   el.hidden = !show;
   if (!show) return;
   if (runView.id !== job.id || !el.childElementCount) {
-    runView.id = job.id; runView.html = {};
-    el.innerHTML = `<div class="rtop"><h2></h2><span class="count"></span><span class="rtime"></span><span class="acts"></span>${runBtn('fold', 'Details', '<path d="m6 9 6 6 6-6"/>')}</div>
-      <ol class="rstages"></ol><p class="rnow" role="status"></p>${['now', 'you', 'sent', 'queue', 'low', 'passed'].map((p) => `<div data-part="${p}"></div>`).join('')}`;
+    Object.assign(runView, { id: job.id, html: {}, list: null, all: false });
+    el.innerHTML = `<div class="rtop"><h2></h2><span class="rbrief"></span><span class="acts"></span>${runBtn('fold', 'Details', '<path d="m6 9 6 6 6-6"/>')}</div>
+      <div class="rbar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"><i><i></i></i><i><i></i></i><i><i></i></i></div>
+      <div class="rcap"><p class="rnow" role="status"></p><span class="rtime"></span></div>
+      ${['go', 'now', 'you', 'lists', 'list'].map((p) => `<div data-part="${p}"></div>`).join('')}`;
   }
   const { run } = job, items = run.items || [], on = job.state === 'running';
   runView.places = job.meta?.places || [];
   const at = (...states) => items.filter((i) => states.includes(runState(i)));
-  // Only what changed is redrawn, so an opened list stays open and the keyboard keeps its place
+  // Only what changed is redrawn, so an opened list stays where you scrolled it and the keyboard keeps its place
   const put = (sel, html) => { if (runView.html[sel] !== html) { runView.html[sel] = html; el.querySelector(sel).innerHTML = html; } };
-  put('h2', esc(job.title.replace(/^Find, rate and apply: /, '')));
-  put('.rtime', runTime(job));
-  put('.acts', on ? runBtn('stop', 'Stop', '<rect x="6" y="6" width="12" height="12"/>')
-    : `${job.state === 'done' ? '' : runBtn('resume', 'Resume: finds, rates and applies above 3 without asking', '<path d="M7 4v16l13-8z"/>')}${runBtn('close', 'Close', '<path d="M18 6 6 18M6 6l12 12"/>')}`);
+  const names = job.title.replace(/^Find, rate and apply: /, ''), { places } = runView;
+  put('h2', esc(places.length > 2 ? `${places.length} ${places.some((p) => p.includes('-')) ? 'places' : 'countries'}` : names));
+  el.querySelector('h2').title = names;
+  put('.acts', on ? runBtn('stop', 'Stop', '<rect x="6" y="6" width="12" height="12"/>') : runBtn('close', 'Close', '<path d="M18 6 6 18M6 6l12 12"/>'));
 
-  // Four figures. The bar over each fills as its step gets through the jobs.
-  const passed = at('passed'), toRate = at('to-rate', 'rating'), sent = at('applied'), you = items.filter((i) => YOU.has(runState(i)));
+  // One bar in three steps: find the jobs, read the postings, rate and apply
+  const doing = at('rating', 'writing', 'applying'), waiting = [...at('to-apply'), ...at('to-rate', 'found')], sent = at('applied'), passed = at('passed'), low = at('rated', 'failed', 'closed');
+  const you = items.filter((i) => YOU.has(runState(i)));
+  const stage = ['find', 'look', 'rate', 'done'].indexOf(run.stage), fit = items.length - passed.length, left = doing.length + waiting.length;
+  const read = items.filter((i) => i.state !== 'found').length;
+  const share = (n, of) => (of ? n / of : 1);
+  const steps = [stage > 0 ? 1 : 0, stage > 1 ? 1 : stage === 1 ? share(read, items.length) : 0, stage > 2 ? 1 : stage === 2 ? share(fit - left, fit) : 0];
+  const step = on ? steps.findIndex((n) => n < 1) : -1;
+  el.querySelectorAll('.rbar > i').forEach((i, k) => { i.className = k === step ? 'on' : ''; i.firstElementChild.style.width = `${steps[k] * 100}%`; });
+  el.querySelector('.rbar').setAttribute('aria-valuenow', Math.round((steps[0] + steps[1] + steps[2] * 6) / 8 * 100));
+
+  const spin = '<span class="spin" aria-hidden="true"></span>', count = `<b>${fit - left}</b> of ${fit} done`;
+  const ended = /has reached its limit/.test(job.error || '') ? 'Paused at your Claude limit' : esc((job.error || 'Stopped').replace(/\s*Press the button again.*$/, '').replace(/\.$/, ''));
+  put('.rnow', on ? (stage < 1 ? `${spin}Checking job boards` : stage === 1 ? `${spin}Reading <b>${read}</b> of ${items.length}` : count)
+    : job.state === 'done' ? (items.length ? `${icon('check')}Done` : 'No new jobs') : ended);
+  put('.rtime', on ? (stage === 2 && runLeft(items, left, job.startedAt)) || minutes(Date.now() - job.startedAt) : stage === 2 ? count : minutes(job.endedAt - job.startedAt));
+  el.querySelector('.rcap').title = [`Running for ${minutes((job.endedAt || Date.now()) - job.startedAt)}`, run.scanError && 'Job boards unreachable; used jobs found earlier', run.failed && `${run.failed} ${run.failed === 1 ? 'board' : 'boards'} didn't answer`].filter(Boolean).join('. ');
   // Folded, it still says when a job needs you
-  put('.rtop .count', you.length ? `${you.length} need${you.length === 1 ? 's' : ''} you` : '');
+  put('.rbrief', you.length ? `<b>${you.length} need${you.length === 1 ? 's' : ''} you</b>` : stage === 2 ? `${fit - left} of ${fit}` : '');
   runFold();
-  const stage = ['find', 'look', 'rate', 'done'].indexOf(run.stage), fit = items.length - passed.length;
-  const read = items.filter((i) => i.state !== 'found').length, rated = items.filter((i) => i.score).length, left = toRate.length + at('to-apply', 'writing', 'applying').length;
-  const share = (n, of) => (of ? Math.round((n / of) * 100) : 100);
-  const stages = [
-    ['Found', stage > 0 ? items.length : '–', stage > 0 ? 100 : 0],
-    ['Fit', stage > 1 ? fit : '–', stage > 1 ? 100 : stage === 1 ? share(read, items.length) : 0],
-    ['Rated', stage > 1 ? rated : '–', stage > 1 ? share(fit - toRate.length, fit) : 0],
-    ['Applied', stage > 1 ? sent.length : '–', stage > 2 ? 100 : stage === 2 ? share(fit - left, fit) : 0],
-  ];
-  const now = on ? stages.findIndex(([, , pct]) => pct < 100) : -1;
-  put('.rstages', stages.map(([name, n, pct], k) => `<li class="${k === now ? 'on' : ''}"${k === now ? ' aria-current="step"' : ''}><i><i style="width:${pct}%"></i></i><b class="${n ? '' : 'zero'}">${n}</b><span>${name}</span></li>`).join(''));
+  put('[data-part="go"]', on || job.state === 'done' ? '' : `<button type="button" class="hbtn primary" data-run="resume">Continue</button><span>Applies above 3 without asking</span>`);
 
-  // The job in hand; a step without one (checking boards, reading postings) says its own name
-  const spin = '<span class="spin" aria-hidden="true"></span>', doing = at('rating', 'writing', 'applying');
-  put('[data-part="now"]', on && doing.length ? `<ul class="rlist">${doing.map((i) => runLine(i, NOW[i.state], spin)).join('')}</ul>` : '');
-  put('.rnow', on ? (doing.length ? '' : `${spin}${stage < 1 ? 'Checking boards' : stage === 1 ? `Reading ${read}/${items.length}` : 'Next job'}`)
-    : job.state === 'done' ? (items.length ? `${icon('check')}Done` : 'No new jobs') : esc(job.error === 'Stopped.' ? 'Stopped' : job.error || 'Stopped'));
-  put('[data-part="you"]', you.length ? `<h3>Needs you <span class="count">${you.length}</span></h3><ul class="rlist you">${you.map(runYou).join('')}</ul>` : '');
-  put('[data-part="sent"]', sent.length ? `<h3>Applied <span class="count">${sent.length}</span></h3><ul class="rlist">${sent.map((i) => runLine(i, i.state === 'applied' ? (i.why ? esc(i.why) : 'Sent') : 'By you', `<span class="ok">${icon('check')}</span>`)).join('')}</ul>` : '');
-  const fold = (part, name, list, note) => {
-    const open = el.querySelector(`[data-part="${part}"] details`)?.open;
-    put(`[data-part="${part}"]`, list.length ? `<details class="sec"${open ? ' open' : ''}><summary>${name} <span class="count">${list.length}</span></summary><ul class="rlist">${list.map((i) => runLine(i, esc(note(i)))).join('')}</ul></details>` : '');
+  // The jobs in hand, with how long each has taken so far
+  put('[data-part="now"]', on && doing.length ? `<ul class="rlist">${doing.map((i) => runLine(i, `${NOW[i.state]}${i.at ? ` · ${minutes(Date.now() - i.at)}` : ''}`, spin)).join('')}</ul>` : '');
+  put('[data-part="you"]', you.length ? `<h3>Needs you <span class="count">${you.length}</span></h3><ul class="rlist you">${(runView.all ? you : you.slice(0, 3)).map(runYou).join('')}</ul>${you.length > 3 && !runView.all ? `<button type="button" class="tmore" data-run="all">Show all ${you.length}</button>` : ''}` : '');
+
+  // Four counts; press one for its jobs
+  const why = (i) => esc(i.why || (runState(i) === 'closed' ? 'no longer open' : ''));
+  const ok = `<span class="ok">${icon('check')}</span>`;
+  const lists = {
+    waiting: ['Waiting', waiting, (i) => runLine(i, i.state === 'to-apply' ? NOW[i.state] : '')],
+    sent: ['Applied', sent, (i) => runLine(i, i.state === 'applied' ? (i.why ? esc(i.why) : 'Sent') : 'By you', ok)],
+    low: ['Not applied', low, (i) => runLine(i, why(i))],
+    passed: ['Skipped', passed, (i) => runLine(i, why(i))],
   };
-  const why = (i) => i.why || (runState(i) === 'closed' ? 'no longer open' : '');
-  fold('queue', 'Queue', [...at('to-apply'), ...at('to-rate')], (i) => (i.state === 'to-apply' ? NOW[i.state] : ''));
-  fold('low', 'Not applied', at('rated', 'failed', 'closed'), why);
-  fold('passed', 'Skipped', passed, why);
-  const notes = [run.scanError && 'Job boards unreachable; used jobs found earlier.', run.failed && `${run.failed} ${run.failed === 1 ? 'board' : 'boards'} didn't answer.`].filter(Boolean).join(' ');
-  el.querySelector('.rstages').title = notes;
+  if (runView.list && !lists[runView.list][1].length) runView.list = null;
+  const focused = el.contains(document.activeElement) && document.activeElement.dataset.list;
+  put('[data-part="lists"]', items.length ? Object.entries(lists).map(([k, [name, list]]) => `<button type="button" data-list="${k}" aria-expanded="${runView.list === k}"${list.length ? '' : ' disabled'}><b>${list.length}</b><span>${name}</span></button>`).join('') : '');
+  if (focused) el.querySelector(`[data-list="${focused}"]`)?.focus();
+  const [, shownJobs, line] = lists[runView.list] || [null, []];
+  put('[data-part="list"]', shownJobs.length ? `<ul class="rlist">${shownJobs.map(line).join('')}</ul>` : '');
 
   // Tell someone who isn't looking: a job that needs them, and the end of the run
   const tell = `${job.id}:${job.state}:${you.length}`;
@@ -101,16 +122,15 @@ document.getElementById('run').onclick = async (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.run === 'fold') { setFold('run', !folded.has('run')); return runFold(); }
-  if (b.dataset.run === 'stop') { b.disabled = true; try { await api('/api/job/stop', {}); } catch (x) { toast(`Could not stop: ${x.message}`); } return pollJob(); }
-  if (b.dataset.run === 'resume') { b.disabled = true; await startJob('/api/auto', { places: runView.places }, 'the run'); b.disabled = false; return; }
+  if (b.dataset.run === 'all') { runView.all = true; return renderRun(job); }
+  if (b.dataset.list) { runView.list = runView.list === b.dataset.list ? null : b.dataset.list; return renderRun(job); }
+  if (b.dataset.run === 'stop') return busy(b, async () => { try { await api('/api/job/stop', {}); } catch (x) { toast(`Could not stop: ${x.message}`); } await pollJob(); });
+  if (b.dataset.run === 'resume') return busy(b, () => startJob('/api/auto', { places: runView.places }, 'the run'));
   if (b.dataset.run === 'close') { localStorage.setItem('workSeen', String(runView.id)); $('run').hidden = true; return; }
   if (b.dataset.open) return openPreview(Number(b.dataset.open), 'report');
-  if (b.dataset.folder) return reveal(b.dataset.folder, b.dataset.co);
-  if (b.dataset.sent) { b.disabled = true; await postStatus({ num: Number(b.dataset.sent), status: 'Applied', note: 'applied by hand' }, 'Marked as applied'); b.disabled = false; pollJob(); }
+  if (b.dataset.folder) return busy(b, () => reveal(b.dataset.folder, b.dataset.co));
+  if (b.dataset.sent) return busy(b, async () => { await postStatus({ num: Number(b.dataset.sent), status: 'Applied', note: 'applied by hand' }, 'Marked as applied'); await pollJob(); });
 };
-document.getElementById('mapAuto').onclick = async (e) => {
-  const b = e.currentTarget;
-  b.disabled = true;
+document.getElementById('mapAuto').onclick = (e) => busy(e.currentTarget, async () => {
   if (await startJob('/api/auto', { places: jobMap.areas() }, 'the run')) $('run').scrollIntoView({ block: 'nearest' });
-  b.disabled = false;
-};
+});

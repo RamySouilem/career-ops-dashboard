@@ -87,18 +87,19 @@
         <th data-k="date"><button type="button">Date<span class="arrow"></span></button></th>
         <th><span>Documents</span></th>
       </tr></thead>
-      <tbody id="rows"><tr><td colspan="5" class="empty">Loading jobs…</td></tr></tbody>
+      <tbody id="rows"><tr><td colspan="5"><div class="skel" role="status"><span class="vh">Loading jobs…</span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></td></tr></tbody>
     </table>
   </section>
 
   <aside>
     <section><details data-fold="activity" open>
       <summary><h2>Live activity</h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-      <ul class="feed" id="feed"></ul>
+      <ul class="feed" id="feed"><li><div class="skel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></li></ul>
+      <div id="feedMore"></div>
     </details></section>
     <section><details data-fold="replies" open>
       <summary><h2>Email replies</h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-      <div id="replies"></div>
+      <div id="replies"><div class="skel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
     </details></section>
   </aside>
 </main>

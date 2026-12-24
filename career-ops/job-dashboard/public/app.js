@@ -64,6 +64,30 @@ function toast(msg, action) {
   setTimeout(() => el.remove(), action ? 10000 : 6000);
 }
 
+// A press shows at once: the button spins until its work is answered
+async function busy(b, work) {
+  if (b.classList.contains('busy')) return;
+  b.classList.add('busy'); b.setAttribute('aria-busy', 'true'); b.disabled = true;
+  try { return await work(); } finally { b.classList.remove('busy'); b.removeAttribute('aria-busy'); b.disabled = false; }
+}
+// The shape of what is loading. It fades in after a moment, so a quick answer never flashes it.
+const skeleton = (n = 4) => `<div class="skel" role="status"><span class="vh">Loading…</span>${'<i></i><i></i>'.repeat(n)}</div>`;
+// What people type, however they type it: accents, capitals and word order don't matter in a search
+const plain = (t) => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** "65k", "€65.000", "65 000,50" → 65000. Null when it isn't an amount. */
+function money(t) {
+  const m = String(t).toLowerCase().replace(/[\s'’]/g, '').match(/^\D*?(\d[\d.,]*)(k?)\D*$/);
+  if (!m) return null;
+  const n = Number(m[1].replace(/[.,](?=\d{3}(\D|$))/g, '').replace(',', '.'));
+  return n > 0 ? Math.round(m[2] ? n * 1000 : n) : null;
+}
+/** The link in what was pasted: with or without https://, or in the middle of a short message. A description stays as it is. */
+function jobLink(t) {
+  const v = t.trim(), links = v.match(/https?:\/\/[^\s<>"]+/gi) || [];
+  if (!/\s/.test(v)) return /^(https?:\/\/)/i.test(v) || !/^[\w-]+(\.[\w-]+)+\/\S/.test(v) ? v : `https://${v}`;
+  return links.length === 1 && v.length < 300 ? links[0].replace(/[).,;!?]+$/, '') : v;
+}
+
 function scoreCls(s) { return s >= 4 ? 's-hi' : s >= 3.3 ? 's-mid' : 's-lo'; }
 
 function rank(r) {
@@ -98,12 +122,12 @@ function renderTiles() {
 }
 
 function renderRows() {
-  const q = $('q').value.trim().toLowerCase();
+  const words = plain($('q').value).split(/\s+/).filter(Boolean);
   const showSkipped = $('showSkipped').checked;
   const tf = TILES.find((t) => t[0] === tileFilter)?.[2];
   let rows = data.rows.filter((r) =>
     (tf ? tf(r) : showSkipped || !['SKIP', 'Discarded'].includes(r.status)) &&
-    (!q || `${r.company} ${r.role} ${r.notes}`.toLowerCase().includes(q)));
+    (!words.length || (words.every((w) => (r.text ??= plain(`${r.company} ${r.role} ${r.notes}`)).includes(w)))));
   // The map counts what the other filters let through, then narrows the list itself (map.js)
   window.jobMap?.render(rows);
   if (window.jobMap) rows = rows.filter((r) => jobMap.match(r));
@@ -246,6 +270,21 @@ function renderReport(rep, r) {
   </div>`;
 }
 
+// A job's files are fetched when you point at it, so its panel opens at once. Kept until something changes.
+const files = new Map();
+function getFile(p, report) {
+  if (!files.has(p)) {
+    const got = fetch(report ? `/api/report?p=${encodeURIComponent(p)}` : file(p)).then((r) => { if (!r.ok) throw new Error(); return report ? r.json() : r.text(); });
+    got.catch(() => files.delete(p));
+    files.set(p, got);
+  }
+  return files.get(p);
+}
+let aim = null;
+const prefetch = (tr) => { const r = tr && data && byNum(+tr.dataset.n); if (r?.report) getFile(r.report, true).catch(() => {}); };
+$('rows').onpointerover = (e) => { clearTimeout(aim); const tr = e.target.closest('tr.row'); if (tr) aim = setTimeout(prefetch, 80, tr); };
+$('rows').onpointerleave = () => clearTimeout(aim);
+
 async function showTab() {
   if (preview.settings) return showSettings();
   const r = byNum(preview.num), tab = preview.tab;
@@ -256,28 +295,18 @@ async function showTab() {
     (r.report ? `<button type="button" class="hbtn" id="dmake">${r.cv ? 'Make a new CV' : 'Make my CV for this job'}</button>` : '') +
     `</span>`;
   if ($('dreveal')) $('dreveal').onclick = (e) => { e.preventDefault(); reveal(r.cv, r.company); };
-  if ($('dmake')) $('dmake').onclick = () => startJob('/api/tailor', { num: r.num }, 'the CV');
+  if ($('dmake')) $('dmake').onclick = (e) => busy(e.currentTarget, () => startJob('/api/tailor', { num: r.num }, 'the CV'));
   $('dtabs').querySelectorAll('button').forEach((b) => b.onclick = () => { preview.tab = b.dataset.tab; showTab(); });
   const body = $('dbody');
   const p = r[tab];
   const left = () => preview?.num !== r.num || preview.tab !== tab;
   if (!p) { body.innerHTML = '<div class="doc"><p class="empty">Not available for this job.</p></div>'; return; }
   if (p.endsWith('.pdf')) { body.innerHTML = `<iframe src="${file(p)}#view=FitH" title="${esc(tab)}"></iframe>`; return; }
-  body.innerHTML = '<div class="doc"><p class="empty">Loading…</p></div>';
+  body.innerHTML = `<div class="doc">${skeleton(8)}</div>`;
   try {
-    if (tab === 'report') {
-      const res = await fetch(`/api/report?p=${encodeURIComponent(p)}`);
-      if (!res.ok) throw new Error();
-      const html = renderReport(await res.json(), r);
-      if (left()) return;
-      body.innerHTML = html;
-    } else {
-      const res = await fetch(file(p));
-      if (!res.ok) throw new Error();
-      const html = `<div class="doc md">${md(await res.text())}</div>`;
-      if (left()) return;
-      body.innerHTML = html;
-    }
+    const got = await getFile(p, tab === 'report');
+    if (left()) return;
+    body.innerHTML = tab === 'report' ? renderReport(got, r) : `<div class="doc md">${md(got)}</div>`;
     body.scrollTop = 0;
   } catch { if (!left()) body.innerHTML = '<div class="doc"><p class="empty">Could not load this file.</p></div>'; }
 }
@@ -333,7 +362,7 @@ const HOWTO = 'To change it, edit the file or tell career-ops.';
 function settingsSearch(s) {
   const x = s.search;
   let out = tip('<b>Too few jobs?</b> Switch on more boards or add titles. <b>Too many?</b> Add words to the negative title filter.') + src(s, ['portals'])
-    + `<details class="sec" open><summary><h2>What you're looking for</h2></summary><div id="searchBox"><p class="empty">Loading…</p></div></details>`;
+    + `<details class="sec" open><summary><h2>What you're looking for</h2></summary><div id="searchBox">${skeleton(6)}</div></details>`;
   if (!x) return out;
   if (x.error) return out + `<p class="empty">${esc(x.error)}</p>`;
   const count = (a) => `${a.filter((i) => i.enabled).length}<small> of ${a.length}</small>`;
@@ -373,7 +402,7 @@ async function showSettings() {
   const body = $('dbody');
   try {
     if (!settingsData) {
-      body.innerHTML = '<div class="doc"><p class="empty">Loading…</p></div>';
+      body.innerHTML = `<div class="doc">${skeleton(8)}</div>`;
       const res = await fetch('/api/settings', { cache: 'no-store' });
       if (!res.ok) throw new Error();
       settingsData = await res.json();
@@ -449,34 +478,46 @@ document.querySelectorAll('aside details').forEach((d) => { d.open = !folded.has
 
 const seen = JSON.parse(localStorage.getItem('seenChanges') || '[]');
 const feedKeys = new Set();
+// The side lists show the latest few; the rest is one press away
+const FEW = 6, whole = new Set();
+const few = (key, list) => (whole.has(key) ? list : list.slice(0, FEW));
+const moreBtn = (key, list) => (list.length > FEW ? `<button type="button" class="tmore" data-more="${key}" aria-expanded="${whole.has(key)}">${whole.has(key) ? 'Show fewer' : `Show all ${list.length}`}</button>` : '');
+document.querySelector('aside').addEventListener('click', (e) => {
+  const key = e.target.closest('[data-more]')?.dataset.more;
+  if (!key) return;
+  whole[whole.has(key) ? 'delete' : 'add'](key);
+  if (key === 'feed') renderFeed(); else renderReplies();
+  document.querySelector(`[data-more="${key}"]`)?.focus();
+});
 function renderFeed() {
   const fromLog = data.log.map((e) => ({ date: e.date, num: e.num, from: e.from, to: e.to }));
   const items = [...seen, ...fromLog]
     .filter((e, i, a) => a.findIndex((x) => x.num === e.num && x.to === e.to) === i)
     .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
   const firstPaint = !feedKeys.size;
-  $('feed').innerHTML = items.map((e) => {
+  $('feed').innerHTML = few('feed', items).map((e) => {
     const key = `${e.num}|${e.to}`, fresh = !firstPaint && !feedKeys.has(key);
     feedKeys.add(key);
     const r = byNum(e.num);
     const name = r ? `${esc(r.company)} – ${esc(r.role)}` : `#${e.num}`;
     return `<li${fresh ? ' class="new"' : ''}><span class="pill p-${esc(e.to)}">${esc(e.to)}</span> ${name}<div class="when">${esc(e.date.slice(0, 16).replace('T', ' '))}${e.from && e.from !== '-' ? ` · was ${esc(e.from)}` : ''}</div></li>`;
-  }).join('') || '<p class="empty">Nothing yet.</p>';
+  }).join('') || '<li class="empty">Nothing yet.</li>';
+  $('feedMore').innerHTML = moreBtn('feed', items);
 }
 
 const FEEDBACK = { sent: 'Feedback requested by email', draft: 'Feedback request saved as a Gmail draft', 'skipped-no-reply': 'No feedback request: sender does not take replies' };
 function renderReplies() {
-  const reps = [...data.replies].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  const reps = [...data.replies].sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 40);
   const gmail = (u) => (/^https:\/\/mail\.google\.com\//.test(u || '') ? u : null);
   $('replies').innerHTML = reps.length
-    ? `<ul class="feed">${reps.slice(0, 40).map((m) => {
+    ? `<ul class="feed">${few('replies', reps).map((m) => {
         const sig = SIGNALS[m.signal];
         const r = m.tracker_num ? byNum(Number(m.tracker_num)) : null;
         const link = gmail(m.gmail_link);
         return `<li>${sig ? `<span class="pill p-${esc(sig[1] || '')}">${esc(sig[0])}</span> ` : ''}<b>${esc(r ? r.company : (m.company || m.from || ''))}</b>
           <div>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer" title="Open in Gmail">${esc(m.subject || '(no subject)')}</a>` : esc(m.subject || '')}</div>
           <div class="when">${esc(String(m.date || '').slice(0, 16).replace('T', ' '))}${r ? ` · ${esc(r.role)}` : ''}</div>${FEEDBACK[m.feedback_request] ? `<div class="when">${FEEDBACK[m.feedback_request]}</div>` : ''}</li>`;
-      }).join('')}</ul>`
+      }).join('')}</ul>${moreBtn('replies', reps)}`
     : '<p class="empty">No replies yet. <a href="#" data-email-help>Link your email</a></p>';
   $('replies').querySelector('[data-email-help]')?.addEventListener('click', (e) => { e.preventDefault(); openSettings('email'); });
 }
@@ -491,7 +532,7 @@ function render() {
   // Keep an open job panel in step with the tracker
   const r = preview && !preview.settings && byNum(preview.num);
   if (r) paintHead(r);
-  if (r && $('dsel') && document.activeElement !== $('dsel')) { $('dsel').value = r.status; $('dsave').disabled = true; }
+  if (r && $('dsel') && $('dsel').dataset.is !== r.status) { $('dsel').innerHTML = statusOptions(r.status); $('dsel').dataset.is = r.status; $('dsave').disabled = true; }
 }
 
 function diff() {
@@ -528,6 +569,8 @@ async function load() {
       return;
     }
     const next = JSON.parse(text);
+    files.clear();
+    for (const r of next.rows) if (saving.has(r.num)) r.status = saving.get(r.num);
     // The dashboard was updated: load the new page, unless you're in the middle of something
     if (data?.build && next.build !== data.build) {
       if (!preview && !document.querySelector('dialog[open]') && !touring && job?.state !== 'running') return location.reload();
@@ -566,37 +609,57 @@ const isToday = (r) => needsAnswer(r) || Boolean(dueFollowup(r)) || TILES[1][2](
 
 // Status changes from the side panel, through career-ops' own set-status.mjs.
 const selfChanges = new Set();
+// A change shows at once and goes back if it can't be saved. Never for "Applied": a job counts as
+// applied only once your list says so.
+const saving = new Map(); // job → the status on its way
+function showStatus(num, status) {
+  const r = byNum(num);
+  if (!r) return;
+  r.status = status; flash.add(num); setTimeout(() => flash.delete(num), 3000);
+  render();
+}
+// The usual next steps first, so you choose from a few
+const NEXT = { Evaluated: ['Applied', 'SKIP', 'Discarded'], Speculative: ['Responded', 'Discarded'], Applied: ['Responded', 'Assessment', 'Interview', 'Rejected'], Responded: ['Assessment', 'Interview', 'Rejected'],
+  Assessment: ['Interview', 'Rejected'], Interview: ['Offer', 'Rejected'], Offer: ['Hired', 'Rejected', 'Discarded'] };
+function statusOptions(status) {
+  const all = data.states || [], next = (NEXT[status] || []).filter((s) => all.includes(s)), opt = (s) => `<option${s === status ? ' selected' : ''}>${esc(s)}</option>`;
+  if (!next.length) return all.map(opt).join('');
+  return `${opt(status)}<optgroup label="Usually next">${next.map(opt).join('')}</optgroup><optgroup label="Other">${all.filter((s) => s !== status && !next.includes(s)).map(opt).join('')}</optgroup>`;
+}
 function renderStatusForm(r) {
   $('dstatus').hidden = false;
   $('dstatus').innerHTML = `<label for="dsel">Status</label>
-    <select id="dsel">${(data.states || []).map((s) => `<option${s === r.status ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>
+    <select id="dsel">${statusOptions(r.status)}</select>
     <input id="dnote" type="text" maxlength="300" placeholder="Note (optional)" aria-label="Note for this status change">
     <button type="button" class="hbtn primary" id="dsave" disabled>Save</button>`;
   const sel = $('dsel'), save = $('dsave');
+  sel.dataset.is = r.status;
   sel.onchange = () => { save.disabled = sel.value === byNum(r.num).status; };
   $('dnote').onkeydown = (e) => { if (e.key === 'Enter' && !save.disabled) save.click(); };
-  save.onclick = async () => {
-    const cur = byNum(r.num);
-    save.disabled = true; save.textContent = 'Saving…';
-    const ok = await postStatus({ num: cur.num, status: sel.value, expect: cur.status, note: $('dnote').value }, `${cur.company}: ${cur.status} → ${sel.value}`);
-    save.textContent = 'Save';
-    if (ok) $('dnote').value = ''; else save.disabled = false;
-  };
+  save.onclick = () => busy(save, async () => {
+    const cur = { ...byNum(r.num) }, to = sel.value, note = $('dnote').value;
+    const ok = await postStatus({ num: cur.num, status: to, expect: cur.status, note }, `${cur.company}: ${cur.status} → ${to}`);
+    if (preview?.num !== r.num) return;
+    if (ok) $('dnote').value = ''; else sel.value = to;
+  }).then(() => { save.disabled = sel.value === byNum(r.num).status; });
 }
-async function postStatus(body, doneMsg) {
+async function postStatus({ back, ...body }, doneMsg) {
+  const { num } = body, was = byNum(num)?.status, to = body.undo ? back : body.status;
+  const early = to && to !== 'Applied' && was && to !== was;
+  const revert = (msg) => { if (early) { saving.delete(num); showStatus(num, was); } dataJson = ''; selfChanges.delete(num); toast(msg); return false; };
+  selfChanges.add(num);
+  if (early) { saving.set(num, to); showStatus(num, to); }
+  let res, out;
   try {
-    selfChanges.add(body.num);
-    const res = await fetch('/api/status', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    const out = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      selfChanges.delete(body.num);
-      toast(res.status === 503 ? 'The tracker is busy. Try again in a moment.' : `Could not change the status${out.message ? `: ${out.message}` : '.'}`);
-      return false;
-    }
-    toast(doneMsg, body.undo ? null : ['Undo', () => postStatus({ num: body.num, undo: true }, 'Change undone')]);
-    await load();
-    return true;
-  } catch { selfChanges.delete(body.num); toast('Could not reach the dashboard server.'); return false; }
+    res = await fetch('/api/status', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    out = await res.json().catch(() => ({}));
+  } catch { return revert('Not saved: could not reach the dashboard server.'); }
+  if (!res.ok) return revert(res.status === 503 ? 'Not saved: the tracker is busy. Try again in a moment.' : `Not saved${out.message ? `: ${out.message}` : '.'}`);
+  saving.delete(num);
+  toast(doneMsg, body.undo ? null : ['Undo', () => postStatus({ num, undo: true, back: was }, 'Change undone')]);
+  await load();
+  selfChanges.delete(num);
+  return true;
 }
 
 // Getting started: five steps that tick themselves off as career-ops creates each file.
@@ -624,6 +687,7 @@ function renderSetup() {
   el.hidden = false;
   el.innerHTML = `<div class="thead"><h2>Set up your search</h2><span class="count">${done} of ${steps.length} done</span>
       <button type="button" class="tmore" id="setupHide">Hide</button></div>
+    <div class="rbar" aria-hidden="true">${steps.map((s) => `<i><i style="width:${s.done ? 100 : 0}%"></i></i>`).join('')}</div>
     <ol class="steps">${steps.map((s, i) => {
       const [title, how, [label]] = SETUP[s.key];
       return `<li class="${s.done ? 'done' : ''}${s.key === next ? ' next' : ''}">
@@ -728,7 +792,7 @@ $('helpBtn').onclick = () => startTour();
 // Archive quiet applications through career-ops' close-stale.mjs: preview first, then confirm.
 async function previewStale() {
   const days = $('staleDays').value;
-  $('staleList').innerHTML = '<p class="empty">Checking…</p>'; $('staleGo').disabled = true;
+  $('staleList').innerHTML = skeleton(3); $('staleGo').disabled = true;
   try {
     const res = await fetch(`/api/stale?days=${days}`, { cache: 'no-store' });
     const out = await res.json();
@@ -900,9 +964,9 @@ async function paintAi(noteId, goId) {
 $('rateBtn').onclick = () => { $('rateIn').value = ''; $('rateDlg').showModal(); $('rateIn').focus(); paintAi('aiNote', 'rateGo'); };
 $('rateCancel').onclick = () => $('rateDlg').close();
 $('rateGo').onclick = async () => {
-  const v = $('rateIn').value.trim();
+  const v = jobLink($('rateIn').value);
   if (!v) { toast('Paste a job link or the job description first.'); $('rateIn').focus(); return; }
-  if (await startJob('/api/rate', { input: v }, 'the rating')) $('rateDlg').close();
+  busy($('rateGo'), async () => { if (await startJob('/api/rate', { input: v }, 'the rating')) $('rateDlg').close(); });
 };
 
 // Find new jobs: run the scanner, then pick from what it found (data/pipeline.md)
@@ -920,7 +984,7 @@ function openFind(fresh, places = []) {
   loadPool();
 }
 async function loadPool(more) {
-  if (!more) { poolOffset = 0; $('poolList').innerHTML = '<li><p class="empty">Loading…</p></li>'; }
+  if (!more) { poolOffset = 0; $('poolList').innerHTML = `<li>${skeleton(5)}</li>`; }
   const q = $('poolQ').value.trim(), fresh = $('poolNew').checked;
   try {
     const out = await api(`/api/pipeline?q=${encodeURIComponent(q)}&offset=${poolOffset}${fresh ? '&new=1' : ''}${findPlaces.length ? `&places=${findPlaces}` : ''}`);
@@ -933,9 +997,9 @@ async function loadPool(more) {
     poolOffset += out.items.length;
     $('poolCount').textContent = out.total;
     $('poolMore').hidden = poolOffset >= out.total;
-    $('poolList').querySelectorAll('[data-rate]').forEach((b) => b.onclick = async () => {
+    $('poolList').querySelectorAll('[data-rate]').forEach((b) => b.onclick = () => busy(b, async () => {
       if (await startJob('/api/rate', { input: b.dataset.rate }, 'the rating')) $('findDlg').close();
-    });
+    }));
   } catch (e) { $('poolList').innerHTML = `<li><p class="empty">Could not load the list: ${esc(e.message)}</p></li>`; }
 }
 $('findBtn').onclick = () => openFind(false);
@@ -943,12 +1007,12 @@ $('findClose').onclick = () => $('findDlg').close();
 $('poolMore').onclick = () => loadPool(true);
 $('poolNew').onchange = () => loadPool();
 $('poolQ').oninput = () => { clearTimeout(poolTimer); poolTimer = setTimeout(() => loadPool(), 250); };
-$('scanGo').onclick = async () => {
+$('scanGo').onclick = () => busy($('scanGo'), async () => {
   if (await startJob('/api/find', { places: findPlaces }, 'the check')) {
     $('findDlg').close();
     toast('Checking your job boards. Takes a few minutes.');
   }
-};
+});
 
 // What you're looking for: one form, used by the setup wizard and by Settings
 const WORK_STYLES = ['Remote only', 'Remote or hybrid', 'Remote, hybrid or on-site', 'On-site or hybrid'];
@@ -960,13 +1024,13 @@ function bindChips(root) {
   root.querySelectorAll('.chips').forEach((box) => {
     const input = box.querySelector('input');
     const add = () => {
-      for (const v of input.value.split(',').map((x) => x.trim()).filter(Boolean)) {
+      for (const v of input.value.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean)) {
         if (![...box.querySelectorAll('.chip')].some((c) => c.dataset.v.toLowerCase() === v.toLowerCase())) input.insertAdjacentHTML('beforebegin', chip(v));
       }
       input.value = '';
     };
     box.onclick = (e) => { const b = e.target.closest('.chip button'); if (b) { b.parentElement.remove(); input.focus(); } else if (e.target === box) input.focus(); };
-    input.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(); } };
+    input.onkeydown = (e) => { if (['Enter', ',', ';'].includes(e.key)) { e.preventDefault(); add(); } };
     input.onblur = add;
   });
 }
@@ -983,8 +1047,8 @@ function searchForm(s, p) {
       <p class="help">Empty means anywhere.${s.otherPlaceRules?.length ? ` Your <code>portals.yml</code> also has other place rules (${esc(s.otherPlaceRules.join(', '))}); they stay as they are.` : ''}</p></div>
     <div class="f"><label for="${p}remote">How you want to work</label><select id="${p}remote">${opts(WORK_STYLES, s.remote, 'Choose one')}</select></div>
     <div class="f"><label for="${p}min">Yearly salary you're aiming for, before tax</label>
-      <div class="row"><input type="number" id="${p}min" min="0" step="1000" value="${s.compMin ?? ''}" placeholder="Lowest" aria-label="Lowest salary">
-        <input type="number" id="${p}max" min="0" step="1000" value="${s.compMax ?? ''}" placeholder="Highest" aria-label="Highest salary">
+      <div class="row"><input type="text" inputmode="decimal" id="${p}min" value="${s.compMin ?? ''}" placeholder="Lowest" aria-label="Lowest salary">
+        <input type="text" inputmode="decimal" id="${p}max" value="${s.compMax ?? ''}" placeholder="Highest" aria-label="Highest salary">
         <select id="${p}cur" aria-label="Currency">${opts(CURRENCIES, s.currency, 'Currency')}</select></div></div>
     <fieldset><legend>Do you need a visa sponsor to work there?</legend>${radio('yes', 'Yes, I need sponsorship')}${radio('no', 'No')}</fieldset>
     <div class="f"><label for="${p}auth">Countries where you can already work</label>${chips('auth', s.authorizedIn, `${p}auth`, 'A country, then press Enter')}</div>
@@ -999,7 +1063,10 @@ function bindSearchForm(root, p, onSaved) {
     const v = (id) => $(`${p}${id}`).value.trim();
     const roles = chipValues(form, 'roles');
     if (!roles.length) { msg.textContent = 'Add at least one job title.'; $(`${p}roles`).focus(); return; }
-    const min = Number(v('min')) || null, max = Number(v('max')) || null;
+    const odd = ['min', 'max'].find((k) => v(k) && !money(v(k)));
+    if (odd) { msg.textContent = 'Write the salary as a number, such as 65000 or 65k.'; $(`${p}${odd}`).focus(); return; }
+    let min = v('min') ? money(v('min')) : null, max = v('max') ? money(v('max')) : null;
+    if (min && max && min > max) [min, max] = [max, min];
     if (Boolean(min) !== Boolean(max)) { msg.textContent = 'Give both a lowest and a highest salary, or neither.'; $(`${p}${min ? 'max' : 'min'}`).focus(); return; }
     const visa = form.querySelector(`input[name="${p}visa"]:checked`)?.value;
     const body = { name: v('name'), email: v('email'), location: v('loc'), roles, places: chipValues(form, 'places'), remote: v('remote'),
@@ -1047,7 +1114,7 @@ function paintWizard() {
       + acts(close, hasCv ? '<button type="button" class="tmore" data-z="skip">Skip</button>' : '', '<button type="button" class="hbtn primary" id="wizRead" data-z="read">Read my CV</button>');
     paintAi('aiNote2', 'wizRead');
   } else if (wiz.step === 2) {
-    b.innerHTML = '<p>You can change this later in Settings.</p><div id="wizForm"><p class="empty">Loading…</p></div>'
+    b.innerHTML = `<p>You can change this later in Settings.</p><div id="wizForm">${skeleton(6)}</div>`
       + acts('<button type="button" class="tmore" data-z="back">Back</button>', close);
     api('/api/search').then((s) => {
       // A CV just read suggests titles and a place, until you have your own
