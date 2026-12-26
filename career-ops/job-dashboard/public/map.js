@@ -20,7 +20,7 @@ const MAX_ZOOM = 40;
 const jobsText = (n) => `${n} ${n === 1 ? 'job' : 'jobs'}`;
 
 const jobMap = {
-  picked: new Set(), view: 'world', open: true,
+  picked: new Set(), view: 'world', open: false,
   box: null, // the part of the map in sight once you zoom; null = all of `view`
   shapes: null, regions: {}, asked: new Set(), counts: new Map(), onchange: () => {},
   match(r) { return !this.picked.size || placesOf(r).some((p) => this.picked.has(p)); },
@@ -44,11 +44,11 @@ const jobMap = {
   // The countries and regions picked, without the two places that are neither; and how to say them in a sentence
   areas() { return [...this.picked].filter((p) => p !== WIDER && p !== UNKNOWN); },
   said(codes) { return new Intl.ListFormat('en').format(codes.map((c) => (THE.has(c) ? 'the ' : '') + placeName(c))); },
-  saved() { return { picked: [...this.picked], view: this.view, open: this.open }; },
+  saved() { return { picked: [...this.picked], view: this.view, shown: this.open }; },
   restore(v) {
     if (!v) return;
     this.picked = new Set(Array.isArray(v.picked) ? v.picked : []);
-    this.view = v.view === 'europe' ? 'europe' : 'world'; this.open = v.open !== false;
+    this.view = v.view === 'europe' ? 'europe' : 'world'; this.open = v.shown === true;
   },
 
   // rows: the jobs every other filter lets through, so a count is what a click would show
@@ -69,7 +69,7 @@ const jobMap = {
     $('mapToggle').setAttribute('aria-expanded', this.open);
     $('mapClear').hidden = !this.picked.size;
     $('mapPicked').textContent = $('mapPicked').title = [...this.picked].map(placeName).join(', ');
-    this.paintList(); this.paint();
+    if (this.open) { this.paintList(); this.paint(); }
   },
   paintList() {
     const group = (p) => (p === WIDER ? -1 : p === UNKNOWN ? 1 : 0); // remote jobs first, unknown last
@@ -178,5 +178,5 @@ window.jobMap = jobMap;
   at('mapFind').onclick = () => openFind(false, jobMap.areas());
   at('mapClear').onclick = () => { jobMap.picked.clear(); jobMap.onchange(); at('mapToggle').focus(); };
   // The list of places works on its own if the shapes don't load
-  fetch('/world-map.json').then((r) => (r.ok ? r.json() : Promise.reject())).then((s) => { jobMap.shapes = s; at('mapBox').hidden = false; jobMap.paint(); }).catch(() => {});
+  fetch('/world-map.json').then((r) => (r.ok ? r.json() : Promise.reject())).then((s) => { jobMap.shapes = s; at('mapBox').hidden = false; if (jobMap.open) jobMap.paint(); }).catch(() => {});
 })();

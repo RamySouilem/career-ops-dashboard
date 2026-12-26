@@ -33,7 +33,7 @@ function stage(r) {
   return s && ['Applied', 'Speculative', 'Evaluated', 'Responded'].includes(r.status) ? s : r.status;
 }
 const TILES = [
-  ['Today', 'Today', (r) => isToday(r)],
+  ['Today', 'Today', (r) => today.has(r.num)],
   ['Ready', 'Ready to apply', (r) => r.status === 'Evaluated' && r.cover && !r.email],
   ['Applied', 'Applied', (r) => stage(r) === 'Applied'],
   ['Responded', 'Replied', (r) => stage(r) === 'Responded'],
@@ -49,7 +49,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const referralUrl = (company) => `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`"${company}"`)}&network=${encodeURIComponent('["F","S"]')}&origin=FACETED_SEARCH`;
 const file = (p) => `/file?p=${encodeURIComponent(p)}`;
 const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : null);
-const byNum = (n) => data.rows.find((r) => r.num === n);
+let rowsByNum = new Map();
+const byNum = (n) => rowsByNum.get(n);
 
 function toast(msg, action) {
   const el = document.createElement('div');
@@ -117,27 +118,55 @@ function renderTiles() {
   }).join('');
   $('tiles').querySelectorAll('.tile b').forEach((el) => countUp(el, el.parentElement.dataset.t));
   $('tiles').querySelectorAll('.tile').forEach((b) => b.onclick = () => {
-    tileFilter = tileFilter === b.dataset.t ? null : b.dataset.t; saveView(); render();
+    tileFilter = tileFilter === b.dataset.t ? null : b.dataset.t; limit = PAGE; allDue = false; saveView(); render();
   });
 }
 
+// The list shows a page at a time; a new filter, search or order starts again from the first
+const PAGE = 50;
+let limit = PAGE;
+const fromTop = () => { limit = PAGE; saveView(); renderRows(); };
+const CLOSED = ['Rejected', 'SKIP', 'Discarded'];
+const isClosed = (r) => CLOSED.includes(stage(r));
+const dayText = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** The first day of "today", "this week" (from Monday) or "this month", as in the tracker's dates. */
+function since(span) {
+  const d = new Date();
+  if (span === 'week') d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+  if (span === 'month') d.setDate(1);
+  return dayText(d);
+}
+const collate = new Intl.Collator().compare;
 function renderRows() {
   const words = plain($('q').value).split(/\s+/).filter(Boolean);
   const showSkipped = $('showSkipped').checked;
-  const tf = TILES.find((t) => t[0] === tileFilter)?.[2];
+  const tf = tileFilter === 'Today' ? (r) => listed.has(r.num) : TILES.find((t) => t[0] === tileFilter)?.[2];
+  const [kind, span] = $('fWhen').value.split('-'), from = span && since(span), least = Number($('fScore').value) || 0;
   let rows = data.rows.filter((r) =>
-    (tf ? tf(r) : showSkipped || !['SKIP', 'Discarded'].includes(r.status)) &&
+    (!tf || tf(r)) && (!from || (r[kind === 'applied' ? 'applied' : 'date'] || '') >= from) && (r.score || 0) >= least &&
     (!words.length || (words.every((w) => (r.text ??= plain(`${r.company} ${r.role} ${r.notes}`)).includes(w)))));
+  // Closed jobs stay out unless you ask for them. "Applied this week" counts every application, also a rejected one
+  let closed = 0;
+  if (!tf && !showSkipped && kind !== 'applied') { const open = rows.filter((r) => !isClosed(r)); closed = rows.length - open.length; rows = open; }
   // The map counts what the other filters let through, then narrows the list itself (map.js)
   window.jobMap?.render(rows);
   if (window.jobMap) rows = rows.filter((r) => jobMap.match(r));
   const cmp = {
     status: (a, b) => rank(a) - rank(b) || (b.score || 0) - (a.score || 0),
     score: (a, b) => (a.score || 0) - (b.score || 0),
-    company: (a, b) => a.company.localeCompare(b.company),
-    date: (a, b) => a.date.localeCompare(b.date) || a.num - b.num,
+    company: (a, b) => collate(a.company, b.company),
+    date: (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) || a.num - b.num,
   }[sortKey];
   rows.sort((a, b) => cmp(a, b) * sortDir);
+  // Today keeps its own order while the list is in its usual one: replies, follow-ups, then jobs to apply to
+  if (tileFilter === 'Today' && sortKey === 'status') { const at = new Map([...listed.keys()].map((n, i) => [n, i])); rows.sort((a, b) => at.get(a.num) - at.get(b.num)); }
+  const filtered = Boolean(tileFilter || from || least || words.length || window.jobMap?.picked.size);
+  $('fClear').hidden = !filtered;
+  $('fWhen').classList.toggle('on', Boolean(from)); $('fScore').classList.toggle('on', Boolean(least));
+  $('todayNote').innerHTML = tileFilter === 'Today' ? todayNote() : '';
+  const left = rows.length - limit;
+  $('listFoot').innerHTML = (left > 0 ? `<button type="button" class="hbtn" data-more>Show ${Math.min(PAGE, left)} more</button><span>${limit} of ${rows.length}</span>` : '')
+    + (words.length && closed ? `<button type="button" class="tmore" data-closed>${closed} closed ${closed === 1 ? 'job matches' : 'jobs match'} too</button>` : '');
   $('count').textContent = `${rows.length}`;
   document.querySelectorAll('th[data-k]').forEach((th) => {
     const on = th.dataset.k === sortKey;
@@ -145,7 +174,7 @@ function renderRows() {
     th.querySelector('.arrow').innerHTML = on ? icon(sortDir > 0 ? 'up' : 'down') : '';
   });
 
-  $('rows').innerHTML = rows.map((r) => {
+  $('rows').innerHTML = rows.slice(0, limit).map((r) => {
     const links = TABS.filter(([k]) => r[k]).map(([k, label]) => `<a href="#" data-tab="${k}">${label}</a>`).join('');
     const tools = [
       r.score >= 4 && `<a class="ibtn" href="${esc(referralUrl(r.company))}" target="_blank" rel="noopener noreferrer" title="Find people at ${esc(r.company)} on LinkedIn to ask for a referral" aria-label="Find people at ${esc(r.company)} on LinkedIn for a referral">${icon('people')}</a>`,
@@ -153,12 +182,13 @@ function renderRows() {
       r.cv && `<a class="ibtn" href="#" data-reveal="1" title="Open the folder with this CV and cover letter" aria-label="Open the ${esc(r.company)} application folder">${icon('folder')}</a>`,
     ].filter(Boolean).join('');
     const sig = SIGNALS[r.email];
-    const email = !r.email ? ''
+    const fu = dueFollowup(r);
+    const email = !r.email || (fu && !sig?.[1]) ? ''
       : sig && !sig[1] ? `<div class="sig quiet">${icon('check')}${esc(sig[0])}</div>`
       : `<div class="sig"><span class="pill p-${esc(sig?.[1] || '')}">${icon('mail')}${esc(sig?.[0] || r.email)}</span></div>`;
-    const fu = dueFollowup(r);
-    const follow = fu ? `<div class="sig"><span class="pill p-due" title="Applied ${fu.days} days ago, no reply yet">${icon('clock')}Follow up · ${fu.days}d</span></div>` : '';
-    const dim = ['Rejected', 'SKIP', 'Discarded'].includes(stage(r)) ? 'dim' : '';
+    const follow = fu ? `<div class="sig"><span class="pill p-due" title="Applied ${fu.days} days ago, no reply yet">${icon('clock')}Follow up · ${fu.days}d</span>
+      <button type="button" class="tmore" data-fu="done" title="You sent a follow-up" aria-label="Follow-up to ${esc(r.company)} sent">Done</button><button type="button" class="tmore" data-fu="skip" title="No follow-ups for this job" aria-label="No follow-ups for ${esc(r.company)}">Skip</button></div>` : '';
+    const dim = isClosed(r) ? 'dim' : '';
     return `<tr class="row ${dim} ${flash.has(r.num) ? 'flash' : ''}" data-n="${r.num}" tabindex="0" aria-haspopup="dialog" title="Open ${esc(r.company)}">
       <td class="score ${r.score ? scoreCls(r.score) : ''}">${r.score ? r.score.toFixed(1) : '–'}</td>
       <td class="job"><b>${esc(r.company)}</b><div class="role">${esc(r.role)}</div></td>
@@ -166,20 +196,28 @@ function renderRows() {
       <td class="when">${esc(r.date)}</td>
       <td class="docs"><div class="dl">${links}${tools ? `<span class="tools">${tools}</span>` : ''}</div></td></tr>`;
   }).join('') || `<tr><td colspan="5" class="empty">${data.rows.length
-    ? `No jobs match${$('q').value ? ` “${esc($('q').value)}”` : ' this filter'}.`
+    ? tileFilter === 'Today' && !words.length && !from && !least ? 'Nothing left for today.' : `No jobs match${$('q').value ? ` “${esc($('q').value)}”` : ' this filter'}.`
     : `<span${data.tracker ? ` title="Tracker: ${esc(data.tracker)}"` : ''}>No jobs yet. Rate one to start.</span>`}</td></tr>`;
-  // A row opens the job's panel: evaluation, documents, status and notes in one place
-  $('rows').querySelectorAll('tr.row').forEach((tr) => {
-    tr.onclick = (e) => {
-      const a = e.target.closest('a');
-      if (a && a.dataset.reveal) { e.preventDefault(); const r = byNum(+tr.dataset.n); return reveal(r.cv, r.company); }
-      if (a && !a.dataset.tab) return;
-      if (a) { e.preventDefault(); return openPreview(+tr.dataset.n, a.dataset.tab); }
-      openPreview(+tr.dataset.n);
-    };
-    tr.onkeydown = (e) => { if (e.target === tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPreview(+tr.dataset.n); } };
-  });
 }
+// A row opens the job's panel: evaluation, documents, status and notes in one place
+$('rows').onclick = (e) => {
+  const tr = e.target.closest('tr.row'), a = e.target.closest('a'), fu = e.target.closest('[data-fu]');
+  if (!tr) return;
+  const num = +tr.dataset.n;
+  if (fu) return void busy(fu, () => markFollowup(num, fu.dataset.fu));
+  if (a?.dataset.reveal) { e.preventDefault(); const r = byNum(num); return void reveal(r.cv, r.company); }
+  if (a && !a.dataset.tab) return;
+  if (a) e.preventDefault();
+  openPreview(num, a?.dataset.tab);
+};
+$('rows').onkeydown = (e) => { if (e.target.matches('tr.row') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPreview(+e.target.dataset.n); } };
+$('listFoot').onclick = (e) => {
+  if (e.target.closest('[data-closed]')) { $('showSkipped').checked = true; return fromTop(); }
+  if (!e.target.closest('[data-more]')) return;
+  const next = limit;
+  limit += PAGE; renderRows();
+  $('rows').children[next]?.focus({ preventScroll: true }); // the keyboard goes on from the first new job
+};
 
 // ── Preview drawer ──
 const TABS = [['report', 'Evaluation'], ['cv', 'CV'], ['cover', 'Cover letter'], ['prep', 'Prep notes']];
@@ -492,7 +530,7 @@ document.querySelector('aside').addEventListener('click', (e) => {
 function renderFeed() {
   const fromLog = data.log.map((e) => ({ date: e.date, num: e.num, from: e.from, to: e.to }));
   const items = [...seen, ...fromLog]
-    .filter((e, i, a) => a.findIndex((x) => x.num === e.num && x.to === e.to) === i)
+    .filter(function (e) { const k = `${e.num}|${e.to}`; return !this.has(k) && this.add(k); }, new Set())
     .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
   const firstPaint = !feedKeys.size;
   $('feed').innerHTML = few('feed', items).map((e) => {
@@ -523,12 +561,12 @@ function renderReplies() {
 }
 
 function renderDateline() {
-  const live = data.rows.filter((r) => !['SKIP', 'Discarded'].includes(r.status)).length;
-  $('dateline').textContent = `${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${live} ${live === 1 ? 'listing' : 'listings'}${data.demo ? ' · demo data' : ''}`;
+  const live = data.rows.filter((r) => !isClosed(r)).length;
+  $('dateline').textContent = `${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${live} open ${live === 1 ? 'job' : 'jobs'}${data.demo ? ' · demo data' : ''}`;
 }
 function render() {
-  renderDateline(); renderTiles(); renderRows(); renderFeed(); renderReplies();
-  $('archiveBtn').hidden = !data.rows.some((r) => stage(r) === 'Applied');
+  planToday(); renderDateline(); renderTiles(); renderRows(); renderFeed(); renderReplies();
+  checkQuiet();
   // Keep an open job panel in step with the tracker
   const r = preview && !preview.settings && byNum(preview.num);
   if (r) paintHead(r);
@@ -576,7 +614,7 @@ async function load() {
       if (!preview && !document.querySelector('dialog[open]') && !touring && job?.state !== 'running') return location.reload();
       next.build = data.build; // try again on the next check
     }
-    prev = data; data = next; dataJson = text; diff(); render();
+    prev = data; data = next; dataJson = text; rowsByNum = new Map(data.rows.map((r) => [r.num, r])); diff(); render();
     $('dot').classList.remove('off');
     paintLive();
     loadSetup(!prev || prev.rows.length !== data.rows.length);
@@ -591,21 +629,52 @@ document.querySelectorAll('th[data-k] button').forEach((btn) => btn.onclick = ()
   const th = btn.parentElement;
   const k = th.dataset.k;
   sortDir = sortKey === k ? -sortDir : (k === 'score' || k === 'date' ? -1 : 1);
-  sortKey = k; saveView(); renderRows();
+  sortKey = k; fromTop();
 });
-$('q').oninput = () => { saveView(); renderRows(); };
-$('showSkipped').onchange = () => { saveView(); renderRows(); };
-if (window.jobMap) jobMap.onchange = () => { saveView(); renderRows(); };
+$('q').oninput = $('showSkipped').onchange = $('fWhen').onchange = $('fScore').onchange = fromTop;
+if (window.jobMap) jobMap.onchange = fromTop;
+$('fClear').onclick = () => {
+  tileFilter = null; allDue = false; $('q').value = $('fWhen').value = $('fScore').value = ''; window.jobMap?.picked.clear();
+  limit = PAGE; saveView(); render(); $('q').focus();
+};
 // Today: jobs that need you now. Follow-ups due come from career-ops' cadence rules
 // (followup-cadence.mjs), replies from the email check, ready jobs from the tracker.
 const OPEN_STAGES = ['Evaluated', 'Speculative', 'Applied', 'Responded'];
+let due = new Map(); // job → its follow-up, from the server
 function dueFollowup(r) {
-  const f = (data.followups || []).find((x) => x.num === r.num);
+  const f = due.get(r.num);
   // A job with a real reply needs an answer, not a follow-up
   return f && OPEN_STAGES.includes(stage(r)) && (!r.email || r.email === 'auto_confirmation') ? f : null;
 }
 const needsAnswer = (r) => ['interview_invite', 'need_action', 'offer'].includes(r.email) && OPEN_STAGES.includes(r.status);
-const isToday = (r) => needsAnswer(r) || Boolean(dueFollowup(r)) || TILES[1][2](r);
+// Replies first, then the few best follow-ups, then jobs that are ready. With many applications dozens
+// come due at once, so Today asks for a handful a day: the highest rated, and of those the longest waiting.
+const FOLLOWUPS_A_DAY = 5;
+let today = new Map(), listed = today; // what the count says, and what the list shows once you ask for all
+let dueRows = [], allDue = false;
+function planToday() {
+  due = new Map((data.followups || []).map((f) => [f.num, f]));
+  const answers = data.rows.filter(needsAnswer), days = (r) => due.get(r.num).days || 0;
+  dueRows = data.rows.filter(dueFollowup).sort((a, b) => (due.get(b.num).urgency === 'urgent') - (due.get(a.num).urgency === 'urgent') || (b.score || 0) - (a.score || 0) || days(b) - days(a));
+  const plan = (follow) => new Map([...answers, ...follow, ...data.rows.filter(TILES[1][2])].map((r) => [r.num, r]));
+  today = plan(dueRows.slice(0, Math.max(0, FOLLOWUPS_A_DAY - (data.followedUp || 0))));
+  listed = allDue ? plan(dueRows) : today;
+}
+function todayNote() {
+  if (!allDue && dueRows.every((r) => today.has(r.num))) return '';
+  const n = dueRows.filter((r) => today.has(r.num)).length;
+  return allDue ? '<button type="button" class="tmore" data-due>Show only the best follow-ups</button>'
+    : `${n ? `The ${n > 1 ? `${n} ` : ''}best of ${dueRows.length} follow-ups due.` : `Follow-ups are done for today. ${dueRows.length} more ${dueRows.length === 1 ? 'is' : 'are'} due.`} <button type="button" class="tmore" data-due>Show all ${dueRows.length}</button>`;
+}
+$('todayNote').onclick = (e) => { if (e.target.closest('[data-due]')) { allDue = !allDue; limit = PAGE; render(); } };
+// Done or Skip on a follow-up, saved to career-ops' follow-up list. Undo takes the line out again.
+async function markFollowup(num, action, undo = false) {
+  const r = byNum(num);
+  try { await api('/api/followup', { num, action, undo }); }
+  catch (e) { toast(`Not saved: ${e.message}`); return; }
+  toast(undo ? 'Change undone' : action === 'done' ? `${r.company}: follow-up marked as sent` : `${r.company}: no more follow-ups`, undo ? null : ['Undo', () => markFollowup(num, action, true)]);
+  await load();
+}
 
 // Status changes from the side panel, through career-ops' own set-status.mjs.
 const selfChanges = new Set();
@@ -806,7 +875,7 @@ async function previewStale() {
     $('staleGo').textContent = c.length ? `Archive ${c.length}` : 'Archive';
   } catch (e) { $('staleList').innerHTML = `<p class="empty">Could not check: ${esc(e.message || 'is the dashboard server running?')}</p>`; }
 }
-$('archiveBtn').onclick = () => { $('archiveDlg').showModal(); previewStale(); };
+$('archiveBtn').onclick = () => { $('staleDays').value = QUIET_DAYS; $('archiveDlg').showModal(); previewStale(); };
 $('staleDays').onchange = previewStale;
 $('staleCancel').onclick = () => $('archiveDlg').close();
 $('staleGo').onclick = async () => {
@@ -816,14 +885,32 @@ $('staleGo').onclick = async () => {
     const out = await res.json().catch(() => ({}));
     if (!res.ok || !out.ok) { toast(`Could not archive${out.message ? `: ${out.message}` : '.'}`); previewStale(); return; }
     $('archiveDlg').close();
-    toast(`Archived ${out.closed} ${out.closed === 1 ? 'application' : 'applications'}. Tick "Show archived" to see ${out.closed === 1 ? 'it' : 'them'}.`);
+    toast(`Archived ${out.closed} ${out.closed === 1 ? 'application' : 'applications'}. Tick "Show closed" to see ${out.closed === 1 ? 'it' : 'them'}.`);
     load();
   } catch { toast('Could not reach the dashboard server.'); }
 };
 
+// Offer to archive once applications have been quiet for 30 days. The count is career-ops' own,
+// asked again when the applications change; nothing is archived until you confirm the list.
+const QUIET_DAYS = 30;
+let quietKey = '';
+async function checkQuiet() {
+  const old = new Date(); old.setDate(old.getDate() - QUIET_DAYS);
+  const maybe = data.rows.filter((r) => r.status === 'Applied' && (r.applied || r.date) < dayText(old));
+  const key = `${dayText(old)}|${maybe.map((r) => r.num)}`;
+  if (key === quietKey) return;
+  quietKey = key;
+  let n = 0;
+  if (maybe.length) try { n = (await api(`/api/stale?days=${QUIET_DAYS}`)).candidates.length; } catch { quietKey = ''; }
+  if (quietKey && quietKey !== key) return; // a newer check is on its way
+  $('archiveBtn').hidden = !n;
+  $('archiveBtn').textContent = `Archive ${n} quiet`;
+  $('archiveBtn').title = `No reply for ${QUIET_DAYS} days. You see the list first.`;
+}
+
 // Remembered view: filter, sort, search and "show skipped" survive a reload.
 function saveView() {
-  localStorage.setItem('view', JSON.stringify({ sortKey, sortDir, tileFilter, q: $('q').value, skipped: $('showSkipped').checked, map: window.jobMap?.saved() }));
+  localStorage.setItem('view', JSON.stringify({ sortKey, sortDir, tileFilter, q: $('q').value, skipped: $('showSkipped').checked, when: $('fWhen').value, least: $('fScore').value, map: window.jobMap?.saved() }));
 }
 try {
   const v = JSON.parse(localStorage.getItem('view') || '{}');
@@ -831,6 +918,7 @@ try {
   tileFilter = v.tileFilter || null;
   $('q').value = v.q || '';
   $('showSkipped').checked = Boolean(v.skipped);
+  $('fWhen').value = v.when || ''; $('fScore').value = v.least || '';
   window.jobMap?.restore(v.map);
 } catch { /* first visit */ }
 

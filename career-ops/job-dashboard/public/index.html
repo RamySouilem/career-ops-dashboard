@@ -22,7 +22,7 @@
 <dialog id="archiveDlg" class="dlg" aria-labelledby="archiveT">
   <h2 id="archiveT">Archive quiet applications</h2>
   <p>Applications with no reply for
-    <select id="staleDays" aria-label="Days without a reply"><option>30</option><option>45</option><option selected>60</option><option>90</option></select>
+    <select id="staleDays" aria-label="Days without a reply"><option selected>30</option><option>45</option><option>60</option><option>90</option></select>
     days move to Discarded. You can change them back.</p>
   <div id="staleList"></div>
   <div class="dlgacts"><button type="button" class="tmore" id="staleCancel">Cancel</button><button type="button" class="hbtn primary" id="staleGo" disabled>Archive</button></div>
@@ -59,8 +59,16 @@
     <div class="bar">
       <h2>Jobs <span class="count" id="count"></span></h2>
       <input type="search" id="q" placeholder="Search company, role or notes   /" aria-label="Search jobs" aria-keyshortcuts="/">
-      <label class="chk" title="Also show skipped and archived jobs"><input type="checkbox" id="showSkipped"> Show archived</label>
-      <button type="button" class="tmore" id="archiveBtn">Archive quiet</button>
+      <label class="chk" title="Also show rejected, skipped and archived jobs"><input type="checkbox" id="showSkipped"> Show closed</label>
+      <button type="button" class="tmore" id="archiveBtn" hidden>Archive quiet</button>
+    </div>
+    <div class="filters" role="group" aria-label="Filter jobs">
+      <select id="fWhen" aria-label="Date"><option value="">Any date</option>
+        <optgroup label="Applied"><option value="applied-day">Applied today</option><option value="applied-week">Applied this week</option><option value="applied-month">Applied this month</option></optgroup>
+        <optgroup label="Added"><option value="added-day">Added today</option><option value="added-week">Added this week</option><option value="added-month">Added this month</option></optgroup></select>
+      <select id="fScore" aria-label="Rating"><option value="">Any rating</option><option value="4">4.0 and up</option><option value="3.5">3.5 and up</option><option value="3">3.0 and up</option></select>
+      <button type="button" class="tmore" id="fClear" hidden>Clear filters</button>
+      <span id="todayNote" aria-live="polite"></span>
     </div>
     <div class="map" id="map" role="group" aria-label="Filter by place" hidden>
       <div class="maphead"><h3>Map</h3><span id="mapPicked" aria-live="polite"></span>
@@ -89,6 +97,7 @@
       </tr></thead>
       <tbody id="rows"><tr><td colspan="5"><div class="skel" role="status"><span class="vh">Loading jobs…</span><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></td></tr></tbody>
     </table>
+    <div class="listfoot" id="listFoot"></div>
   </section>
 
   <aside>

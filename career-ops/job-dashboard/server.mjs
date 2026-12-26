@@ -8,6 +8,7 @@
 //   tracker.mjs   the job list, documents, replies and follow-ups; status writes and archiving
 //   settings.mjs  the Settings panel, source switches and the setup checklist
 //   search.mjs    what you're looking for (profile.yml, portals.yml, _profile.md) and jobs to rate
+//   followups.mjs a follow-up marked done or skipped, written to follow-ups.md
 //   engine.mjs    long tasks: find jobs, rate a job, make a CV, read a CV
 //   auto.mjs      find, rate and apply for the countries picked on the map, in one run
 //   apply.mjs     the CV, letter and form for one job; ai.mjs asks the AI for them
@@ -20,6 +21,7 @@ import { join, resolve, dirname, sep, extname } from 'node:path';
 import { resolveTrackerPath } from '../path-resolver.mjs';
 import { DEMO, ROOT, PORT, PUBLIC, read } from './lib/context.mjs';
 import { STATES, state, parseReport, setStatus, closeStale, staleDays } from './lib/tracker.mjs';
+import { markFollowup } from './lib/followups.mjs';
 import { settings, togglePortal, setup, resetSetup } from './lib/settings.mjs';
 import { pipeline, saveSearch, searchSettings, rulesState } from './lib/search.mjs';
 import { REGIONS } from './lib/regions.mjs';
@@ -140,6 +142,14 @@ createServer((req, res) => {
       return json(200, pipeline({ q: url.searchParams.get('q') || '', offset: Number(url.searchParams.get('offset')) || 0, urls: fresh, places: areas((url.searchParams.get('places') || '').split(',')) }));
     }
     if (url.pathname === '/api/search' && req.method === 'GET') return rulesState().then((rules) => json(200, { ...searchSettings(), rules }), failed);
+    if (url.pathname === '/api/followup' && req.method === 'POST') {
+      if (!sameOrigin(req)) { res.writeHead(403); return res.end(); }
+      if (DEMO) return json(403, { ok: false, message: 'this is the demo, so follow-ups can\'t be changed' });
+      return readJson(req).then((b) => {
+        const row = ['done', 'skip'].includes(b?.action) && state().rows.find((r) => r.num === Number(b.num));
+        return row ? markFollowup(row, b.action, b.undo === true).then((out) => json(out.ok ? 200 : 409, out), failed) : json(400, { ok: false, message: 'Unknown job' });
+      }, () => json(400, { ok: false, message: 'Bad request' }));
+    }
     const ACTIONS = ['/api/ai/install', '/api/job/stop', '/api/find', '/api/auto', '/api/rate', '/api/tailor', '/api/search', '/api/cv/import', '/api/cv/save'];
     if (ACTIONS.includes(url.pathname) && req.method === 'POST') {
       // Same-origin JSON only: no other website can start a run or change your files.

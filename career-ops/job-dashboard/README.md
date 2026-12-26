@@ -75,15 +75,15 @@ One task runs at a time. A bar under the header says what it is doing in plain w
 
 ### Your day
 
-- **Today:** the first stage count filters the list to jobs that need you now: an email that needs a reply (an interview invite, an offer or a request), an application whose follow-up is due by career-ops' own cadence rules (`followup-cadence.mjs`, set in `config/profile.yml`), or an evaluated job whose CV and cover letter are ready. A due follow-up also shows as a badge on the job.
+- **Today:** the first stage count filters the list to jobs that need you now: an email that needs a reply (an interview invite, an offer or a request), an application whose follow-up is due by career-ops' own cadence rules (`followup-cadence.mjs`, set in `config/profile.yml`), or an evaluated job whose CV and cover letter are ready. Replies come first, then follow-ups, then jobs to apply to. When many follow-ups are due, Today asks for five a day, the highest rated first; **Show all** lists the rest. A due follow-up also shows as a badge on the job, with **Done** (you sent one) and **Skip** (no follow-ups for this job). Both can be undone.
 - **Stage counts:** ready to apply, applied, replied, interviews, offers, rejected. Click one to filter the list; click it again to clear the filter.
 - **Live activity:** the page checks every 5 seconds. Status changes (from `data/status-log.tsv`) and any change seen while the page is open show up in the feed and as a pop-up.
 - **Notifications:** the bell turns on desktop notifications for interview invites and offers.
 
 ### Each job
 
-- **Jobs:** every row of `data/applications.md`, sorted by stage and rating. Statuses are read the way career-ops reads them, so `applied`, `**Applied**` and translated statuses such as `Aplicado` all count as Applied. Search covers company, role and notes. Click a row (or press Enter on it) to open its panel.
-- **Map:** countries are shaded by how many jobs they have. Click one or more, on the map or in the list beside it, to see only the jobs there; the Europe button, the + and − buttons and the mouse wheel zoom, and dragging moves it. **Remote, wider area** holds jobs open across a region or anywhere, and **No country given** the rest. The country comes from the location line of the evaluation, and a job in two countries counts in both. In 16 countries, picking one opens its regions, such as Bavaria or North Holland, in the list and, zoomed in, on the map. A job is in a region only when its location names it or one of its larger cities; the lists are in `lib/regions.mjs`. The counts follow your other filters.
+- **Jobs:** every row of `data/applications.md`, sorted by stage and rating. Statuses are read the way career-ops reads them, so `applied`, `**Applied**` and translated statuses such as `Aplicado` all count as Applied. Search covers company, role and notes. The list shows 50 jobs at a time. Filter by rating, or by when you added or applied to a job. Click a row (or press Enter on it) to open its panel.
+- **Map:** folded until you open it. Countries are shaded by how many jobs they have. Click one or more, on the map or in the list beside it, to see only the jobs there; the Europe button, the + and − buttons and the mouse wheel zoom, and dragging moves it. **Remote, wider area** holds jobs open across a region or anywhere, and **No country given** the rest. The country comes from the location line of the evaluation, and a job in two countries counts in both. In 16 countries, picking one opens its regions, such as Bavaria or North Holland, in the list and, zoomed in, on the map. A job is in a region only when its location names it or one of its larger cities; the lists are in `lib/regions.mjs`. The counts follow your other filters.
 - **Search a country:** pick countries on the map, including ones with no jobs yet, and press **Only find**. It shows the jobs from earlier checks that are there, and can check your job boards for that place only. It uses a temporary copy of `portals.yml` with the location filter narrowed, so your settings don't change. The career-ops Map is left out of these checks.
 - **Documents:** the evaluation, CV, cover letter and prep notes open in the panel. PDFs show inline, and the evaluation is rendered as a summary (score, verdict, strengths, gaps, requirement match) followed by the full report. The folder link opens the job's folder in your file manager.
 - **Change a status:** pick the new status in the panel, with an optional note. `set-status.mjs --source web` makes the change and logs it, and refuses if the tracker changed since you opened the job. The pop-up has an Undo button.
@@ -91,8 +91,8 @@ One task runs at a time. A bar under the header says what it is doing in plain w
 
 ### Keeping it tidy
 
-- **Archive quiet:** finds applications with no reply for 30, 45, 60 or 90 days and lists them first. Confirm, and career-ops' `close-stale.mjs` moves them to Discarded with a "no response" note. Applications with a recent follow-up, interview or status change are kept.
-- **Hidden jobs:** skipped, discarded and archived jobs stay out of the list until you tick "Show archived".
+- **Archive quiet:** appears once applications have had no reply for 30 days, with how many. It finds applications with no reply for 30, 45, 60 or 90 days and lists them first. Confirm, and career-ops' `close-stale.mjs` moves them to Discarded with a "no response" note. Applications with a recent follow-up, interview or status change are kept.
+- **Closed jobs:** rejected, skipped, discarded and archived jobs stay out of the list until you tick "Show closed". A search says how many of them match.
 - **Shortcuts:** `/` jumps to search, `?` replays the tour. Your filter, places, sort and search survive a reload.
 
 ### Settings
@@ -149,6 +149,7 @@ node paste-reply.mjs --file email.txt
 | You press | What changes | How |
 |---|---|---|
 | Save a status | the tracker row, `data/status-log.tsv` | career-ops' `set-status.mjs` |
+| Done / Skip on a follow-up | one line in `data/follow-ups.md` | the same line career-ops' web app or `followup-cadence.mjs` uses, under career-ops' own lock |
 | Archive quiet | those tracker rows | career-ops' `close-stale.mjs` |
 | On / Off | that entry's `enabled:` line in `portals.yml` | only that line; refused if anything else would change |
 | Save (what you're looking for) | the keys you changed in `config/profile.yml`, `portals.yml`, and template sections of `modes/_profile.md` | line by line, comments kept, a `.bak` copy first; refused if the result differs from what you asked |
@@ -186,6 +187,7 @@ job-dashboard/
 ├── lib/
 │   ├── context.mjs     where things are (data folder, checkout, demo mode), shared helpers
 │   ├── tracker.mjs     the job list, documents, replies, follow-ups; status and archive writes
+│   ├── followups.mjs   a follow-up marked done or skipped, or that taken back
 │   ├── settings.mjs    the Settings panel, source switches, the setup checklist
 │   ├── search.mjs      what you're looking for (line-by-line YAML edits) and jobs waiting to be rated
 │   ├── engine.mjs      long tasks: scan, and AI runs through career-ops' web app
