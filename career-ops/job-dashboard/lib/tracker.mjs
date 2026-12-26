@@ -9,10 +9,11 @@ import { resolveTrackerPath } from '../../path-resolver.mjs';
 import { resolveColumns, parseTrackerRow, parseScore } from '../../tracker-parse.mjs';
 import { loadCanonicalStates, resolveCanonicalState, stripStatusDecoration } from '../../tracker-utils.mjs';
 import { CODE, DEMO, ROOT, read, rel, slug, mdLinkTarget, pageBuild } from './context.mjs';
+import { followupsPath, loggedToday } from './followups.mjs';
 import { reportCountries } from './places.mjs';
 
 // Imported here, after --demo picks the data folder (context.mjs): the module reads it on load.
-const { analyzeFromContent, loadFollowupsEnabled } = await import('../../followup-cadence.mjs');
+const { analyzeFromContent, loadFollowupsEnabled, parseAppliedDate, statusLogAppliedDates } = await import('../../followup-cadence.mjs');
 
 export const STATES = loadCanonicalStates(join(CODE, 'templates', 'states.yml'));
 
@@ -92,8 +93,7 @@ function matchByDomain(from, rows) {
 // Follow-ups that are due, from career-ops' own cadence rules (followup-cadence.mjs).
 function dueFollowups(trackerPath) {
   try {
-    const followupsPath = process.env.CAREER_OPS_FOLLOWUPS || join(ROOT, 'data', 'follow-ups.md');
-    const result = analyzeFromContent(read(trackerPath) || '', read(followupsPath) || '', {
+    const result = analyzeFromContent(read(trackerPath) || '', read(followupsPath()) || '', {
       enabled: loadFollowupsEnabled(),
       statusLogContent: read(join(dirname(trackerPath), 'status-log.tsv')) || '',
     });
@@ -101,6 +101,13 @@ function dueFollowups(trackerPath) {
       .filter((e) => e.urgency === 'overdue' || e.urgency === 'urgent')
       .map((e) => ({ num: e.num, urgency: e.urgency, days: e.daysSinceApplication, followups: e.followupCount }));
   } catch { return []; }
+}
+
+// The day each job was applied to: the date in its notes, else the status log, else the row's own date
+const noteDates = new Map(); // notes → date: the page asks every 5 seconds
+function appliedOn(r, status, logDates) {
+  if (!noteDates.has(r.notes)) noteDates.set(r.notes, parseAppliedDate(r.notes, { requireValidCalendarDate: true }));
+  return noteDates.get(r.notes) || logDates.get(r.num) || (status === 'Applied' ? r.date : null);
 }
 
 // When email was last checked. The email task writes data/email-check.json after each
@@ -118,6 +125,7 @@ export function state() {
   const colmap = resolveColumns(lines);
   const { byReport, byCompany } = applicationFolders();
   const cvs = looseCvs();
+  const logDates = statusLogAppliedDates(read(join(dirname(trackerPath), 'status-log.tsv')) || '');
   const rows = lines.map((l) => parseTrackerRow(l, colmap)).filter(Boolean).map((r) => {
     const reportLink = mdLinkTarget(r.report);
     const reportPath = reportLink ? rel(resolve(dirname(trackerPath), reportLink)) : null;
@@ -128,7 +136,7 @@ export function state() {
     const report = reportPath && existsSync(join(ROOT, reportPath)) ? reportPath : null;
     const { countries, regions, remote } = reportCountries(report);
     return {
-      num: r.num, date: r.date, company: r.company, role: r.role,
+      num: r.num, date: r.date, applied: appliedOn(r, canonicalStatus(r.status), logDates), company: r.company, role: r.role,
       score: parseScore(r.score) || null, status: canonicalStatus(r.status), notes: r.notes,
       url: r.url || null, report,
       countries, regions, remote, // for the map filter
@@ -155,7 +163,7 @@ export function state() {
   const found = existsSync(trackerPath);
   return { rows, log: statusLog(trackerPath).map((e) => ({ ...e, to: canonicalStatus(e.to) })), replies: reps,
     updated: found ? statSync(trackerPath).mtimeMs : 0, tracker: found ? null : trackerPath,
-    followups: found ? dueFollowups(trackerPath) : [], states: STATES.map((s) => s.label), email: emailStatus(), demo: DEMO,
+    followups: found ? dueFollowups(trackerPath) : [], followedUp: loggedToday(read(followupsPath()) || ''), states: STATES.map((s) => s.label), email: emailStatus(), demo: DEMO,
     // The page reloads itself when this changes, so an open tab never runs an old version
     build: pageBuild() };
 }

@@ -176,10 +176,16 @@ input[type=search] { flex: 1; min-width: 160px; padding: 8px 10px; border: 1px s
 input[type=search]::placeholder { color: var(--muted); }
 input[type=search]:focus-visible { outline-offset: 0; border-color: var(--accent); }
 label.chk { color: var(--muted); font-size: 13px; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+/* Under the search: date and rating, and what Today leaves out */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.filters select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 8px; }
+.filters select.on { border-color: var(--accent); }
+.filters #todayNote { margin-left: auto; }
+.listfoot { display: flex; align-items: center; gap: 14px; padding: 12px 10px 8px; font-size: 13px; color: var(--muted); } .listfoot:empty { display: none; }
 input[type=checkbox] { accent-color: var(--accent); }
 
 table { width: 100%; border-collapse: collapse; }
-th, td { padding: 13px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
 th:first-child, td:first-child { padding-left: 10px; }
 /* Column heads and card labels: small sans in the muted ink, so they read at a glance and step back from the data */
 th { padding: 0; font: 600 12.5px/1 var(--sans); color: var(--muted); white-space: nowrap; }
@@ -197,7 +203,8 @@ tr.flash > td { animation: flash 3s var(--ease); }
 @keyframes flash { from { background: color-mix(in srgb, var(--accent) 20%, transparent); } }
 tr.dim .job b, tr.dim .score, tr.dim .role { color: var(--muted); }
 tr.dim .job b { font-weight: 500; }
-td.job { min-width: 200px; }
+/* Slim rows: the job takes the room left over, and a long title ends in dots (whole in the panel) */
+td.job { width: 45%; max-width: 0; min-width: 200px; } td.job b, .job .role { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 td.job b { font: 700 16px/1.3 var(--sans); }
 .role { color: var(--muted); font-size: 13px; margin-top: 2px; }
 td.when { white-space: nowrap; font: 13px/1.6 var(--sans); color: var(--muted); }
@@ -206,7 +213,7 @@ td.when { white-space: nowrap; font: 13px/1.6 var(--sans); color: var(--muted); 
 .s-hi, .s-mid { color: var(--text); } .s-lo { color: var(--muted); font-weight: 500; }
 b.s-hi { display: inline-block; margin: 5px 18px 5px 9px; } .big.s-hi { margin: 10px 14px; } .big.s-hi::before { inset: -10px -16px; }
 td.score { padding-left: 14px !important; } /* In the list the ring fits the figure, not the whole cell */
-td.s-hi::before { inset: 7px auto auto 4px; width: 46px; height: 33px; } tr.dim .s-hi::before { display: none; }
+td.s-hi::before { inset: 2px auto auto 4px; width: 46px; height: 33px; } tr.dim .s-hi::before { display: none; }
 
 /* Labels: a printed tag with a hairline border; status tags lead with a square bullet */
 .pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 2px;
@@ -218,14 +225,14 @@ td.st > .pill::before, .feed .pill[class*="p-"]::before { content: ''; width: 6p
 .p-Rejected { color: var(--bad); }
 .p-SKIP, .p-Discarded, .p-Evaluated, .p- { color: var(--muted); }
 td.st { white-space: nowrap; }
-.sig { margin-top: 6px; }
-.sig.quiet { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; }
+.sig { display: flex; align-items: center; gap: 4px 8px; margin-top: 3px; } .sig .tmore { font-size: 12px; padding: 1px 0; }
+.sig.quiet { gap: 4px; color: var(--muted); font-size: 12px; }
 
 .dl { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
 .docs a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line); font-size: 13px; white-space: nowrap; transition: color .12s, text-decoration-color .12s; }
 .docs a:hover { color: var(--accent); text-decoration-color: currentColor; }
 td.docs { padding-top: 8px; padding-bottom: 8px; }
-@media (min-width: 1280px) { .dl { flex-wrap: nowrap; } td.job { min-width: 180px; } }
+@media (min-width: 1280px) { .dl { flex-wrap: nowrap; } }
 .docs .tools { display: inline-flex; gap: 2px; margin-left: -4px; }
 /* With a mouse, a job's extra tools wait until you point at it or tab to it */
 @media (hover: hover) and (pointer: fine) { #rows .tools { opacity: 0; transition: opacity .12s; } #rows tr:is(:hover, :focus-within, :focus-visible) .tools, #rows .tools:has(.tour-on) { opacity: 1; } }
@@ -270,11 +277,12 @@ aside section, main > .run { padding: 14px 16px; } main > .run { margin-bottom: 
   thead { display: none; }
   .bar input[type=search] { order: 3; flex-basis: 100%; }
   #rows tr.row { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; grid-template-areas: "score job st" ". docs docs" ". when when"; border-bottom: 1px solid var(--line); padding: 12px 0; column-gap: 8px; }
-  #rows tr.row > td { border: 0; padding: 0; min-width: 0; background: none !important; }
+  #rows tr.row > td { border: 0; padding: 0; min-width: 0; width: auto; max-width: none; background: none !important; }
   #rows tr.row:hover, #rows tr.row:focus-visible { background: var(--chip); }
   #rows td.score { grid-area: score; } td.s-hi::before { top: -6px; } #rows td.job { grid-area: job; } #rows td.st { grid-area: st; text-align: right; }
   #rows td.docs { grid-area: docs; margin-top: 8px; } #rows td.when { grid-area: when; margin-top: 4px; }
-  .sig.quiet { display: none; }
+  .sig.quiet { display: none; } .sig { flex-wrap: wrap; justify-content: flex-end; max-width: 128px; margin-left: auto; } .filters #todayNote { margin-left: 0; }
+  td.job b, .job .role { white-space: normal; }
 }
 
 /* Side panel */
