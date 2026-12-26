@@ -1,25 +1,25 @@
 # Shortlist guide
 
-Everything the [front page](README.md) leaves out.
+The long version of the [front page](README.md).
 
 [What it does](#what-you-can-do-with-it) · [Install](#download-and-install) · [First 15 minutes](#your-first-15-minutes) · [A normal day](#a-normal-day) · [Before you let it apply](#before-you-let-it-apply) · [Your data](#your-data-stays-on-your-computer) · [Problems](#when-something-goes-wrong) · [Developers](#for-developers)
 
-*Screenshots use made-up demo data.*
+*The jobs in the screenshots are made up.*
 
 ## What you can do with it
 
 | | |
 |---|---|
-| **Find, rate and apply** | Pick countries on the map and press one button. It finds jobs there, rates them, and **sends an application, without asking first,** for each one rated above 3. It hands you the forms it can't finish. Needs [extra setup](#before-you-let-it-apply). |
-| **Search every day** | Pick a time and a daily goal, and it finds and rates new jobs by itself. Off until you turn it on. Sending applications is a separate choice, also off. |
+| **Find, rate and apply** | Pick countries on the map and press one button. It finds jobs there, rates them and applies to every one above 3. **It doesn't ask first.** Forms it can't finish are left for you. Needs [extra setup](#before-you-let-it-apply). |
+| **Search every day** | Finds and rates new jobs at a time you set, until it reaches your daily goal. It's off until you turn it on, and sending applications is a second switch, also off. |
 | **See where the jobs are** | A map of your jobs by country, and by region in 16 countries. Click a place to see only the jobs there. |
-| **Find new jobs** | One button checks the job boards, searches and companies you switched on, and lists what's new since last time. No AI is used, so it costs nothing. |
-| **Rate a job** | Paste a job link or description. The AI reads it next to your CV and scores the fit from 1 to 5, with strengths, gaps, and how each requirement matches. Below 4, it tells you so. |
-| **Make my CV for this job** | A CV rewritten for that posting from the facts in your own CV, saved as a PDF. It reorders and rephrases; it never invents experience. |
+| **Find new jobs** | Checks the job boards, searches and companies you switched on and lists what's new since last time. This part doesn't use the AI, so it costs nothing. |
+| **Rate a job** | Paste a job link or description. The AI compares it with your CV, scores it from 1 to 5, and shows what fits and what's missing. |
+| **Make my CV for this job** | Rewrites your CV for that posting and saves it as a PDF. Every line is checked against your own CV before the PDF is made. |
 | **Follow every application** | Each job's status, evaluation, CV, cover letter and notes in one panel. Change a status in two clicks, with Undo. |
-| **See what needs you today** | Interview invites and offers from your email, the follow-ups most worth sending, and applications ready to go. |
+| **See what needs you today** | Interview invites and offers from your email, a few follow-ups to send, and applications that are ready. |
 | **Get a referral** | Top-rated jobs get a button that searches LinkedIn for people you know at that company. |
-| **Keep it tidy** | Filter by rating or date. Rejected and skipped jobs stay hidden until you ask for them, and applications that never got an answer can be archived after you review the list. |
+| **Keep it tidy** | Filter by rating or date. Rejected and skipped jobs are hidden until you ask for them. You can archive applications that never got an answer. |
 
 ![A finished run for Germany: 2 jobs applied to, 1 not applied to, 3 skipped, and one that needs you because of a CAPTCHA](career-ops/job-dashboard/docs/screenshots/auto-apply.png)
 
@@ -57,11 +57,11 @@ At the end it puts a **Job search** icon on your desktop and offers to open the 
 
 ### 3. Open it
 
-Double-click **Job search** on your desktop. The dashboard opens in your browser at `http://localhost:4321`. It runs on your computer only; nothing is put online. Keep the small window that opens with it running while you use the dashboard, and close it when you're done.
+Double-click **Job search** on your desktop. The dashboard opens in your browser at `http://localhost:4321`. A small window opens with it. Leave that running while you use the dashboard, and close it when you're done.
 
 ### Just looking?
 
-After installing, you can try it with sample data first: open a terminal in the `career-ops` folder and run `npm run jobs:demo`. It uses made-up jobs on a temporary copy. **Find, rate and apply** does a pretend run there and sends nothing.
+You can try it with made-up jobs first. After installing, open a terminal in the `career-ops` folder and run `npm run jobs:demo`. You can press **Find, rate and apply** there too. It only pretends, and sends nothing.
 
 ## Your first 15 minutes
 
@@ -74,7 +74,7 @@ The first time you open it, a **Set up your search** checklist walks you through
 5. **Search every day** (optional). Choose a time and a daily goal. See [Daily search](career-ops/job-dashboard/README.md#daily-search).
 6. **Link your email** (optional), so replies show up on each job. See [Link your email](career-ops/job-dashboard/README.md#link-your-email-optional).
 
-A short tour points out the rest. Press `?` any time to see it again.
+After that there's a short tour. Press `?` to see it again.
 
 ## A normal day
 
@@ -83,33 +83,33 @@ A short tour points out the rest. Press `?` any time to see it again.
 3. For a job rated 4 or higher, open it and press **Make my CV for this job**.
 4. Apply on the company's site yourself, then set the job to **Applied**.
 
-Or let it do all of that: open the map, pick a country and press **Find, rate and apply**. To have new jobs found and rated for you each day, turn on **Settings → Daily search**. The computer must be on, with the dashboard running.
+If you'd rather it did all of that, open the map, pick a country and press **Find, rate and apply**. For a search every day, turn on **Settings → Daily search**. It only runs while your computer is on and the dashboard is running.
 
 ## Before you let it apply
 
-Only two things send applications: the **Find, rate and apply** button, and the daily search if you turn on **Send applications for me**. Everything else prepares things, and you decide what goes out.
+Two things send applications: the **Find, rate and apply** button, and the daily search if you turn on **Send applications for me**. Nothing else does.
 
-- **It doesn't ask first.** It applies to every job it rates above 3, once per company, with your CV, contact details and saved answers. Try it in the [demo](#just-looking) first.
-- **It stops for you** at a CAPTCHA, an emailed code, or a question your saved answers don't cover. Those jobs are listed under **Needs you**, with the form link and the finished files.
-- **It never makes an account.** A job you can't apply to without a new one is skipped.
-- **It needs files the installer doesn't make:** a LaTeX CV and cover letter (`resume.tex`, `cover-letter.tex`), your answers to common questions (`data/application-answers.md`), and LaTeX itself (`pdflatex`). [What they must contain](career-ops/job-dashboard/README.md#how-a-run-applies).
-- **It takes a while.** Each rating takes several minutes and uses your Claude plan. Press Stop any time, and **Continue** to carry on.
+- It doesn't ask first. It applies to every job it rates above 3, once per company, with your CV, contact details and saved answers. Try it in the [demo](#just-looking) first.
+- It stops at a CAPTCHA, an emailed code, or a question your saved answers don't cover. Those jobs are listed under **Needs you**, with the form link and the finished files.
+- It never makes an account. If a job needs a new one, it skips the job.
+- It needs files the installer doesn't make: a LaTeX CV and cover letter (`resume.tex`, `cover-letter.tex`), your answers to common questions (`data/application-answers.md`), and LaTeX itself (`pdflatex`). [What they must contain](career-ops/job-dashboard/README.md#how-a-run-applies).
+- It's slow. Each rating takes several minutes and uses your Claude plan. You can press Stop and pick it up later with **Continue**.
 
 ## Your data stays on your computer
 
 - Your CV, ratings, applications and settings are plain files in the folder you unzipped. You can open, back up or delete them like any other file.
-- The dashboard answers only your own computer, not other devices or websites.
-- The AI parts send the job posting and your CV to Claude, under your own Claude account, to do the rating or the CV. Finding jobs contacts the job boards you switched on.
+- Other devices and websites can't open the dashboard.
+- To rate a job or write a CV, the AI sends the posting and your CV to Claude, under your own account. Finding jobs contacts the job boards you switched on.
 - **Find, rate and apply**, and the daily search when it sends for you, also give Claude your contact details and saved answers, and send them with your CV to the companies they apply to.
-- Email: the dashboard never reads your mailbox. If you link Gmail, a check you schedule in the Claude app reads job replies and writes them to a file the dashboard shows. You set it up, and you can turn it off.
+- The dashboard never opens your mailbox. If you link Gmail, a task you schedule in the Claude app reads the replies and saves them to a file, and the dashboard shows that file.
 
 ## When something goes wrong
 
 - **"Your AI tool is not signed in."** Open a terminal, type `claude`, and sign in when it asks. Then press the button again.
-- **"Usage limit."** Your Claude plan's limit for now is used up. Try again later.
+- **"Usage limit."** You've used up your Claude plan for now. Try again later.
 - **On a Mac, "permission denied" or nothing happens.** Open Terminal, type `bash ` (with a space), drag `install-mac.command` into the window, and press Return.
 - **The page won't open.** Make sure the window that opens with **Job search** is still running. If it closed, double-click **Job search** again.
-- **A job board shows errors.** Boards change; switch that one off in Settings and the rest keep working.
+- **A job board shows errors.** Switch that one off in Settings. The others keep working.
 - **Something else.** Open an issue on this repository with what you pressed and what you saw. Leave out your CV and anything personal.
 
 ## For developers
