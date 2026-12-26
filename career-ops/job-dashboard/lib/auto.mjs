@@ -14,6 +14,7 @@ import { ask, UsageLimit } from './ai.mjs';
 import { begin, fail, finish, pickCli, placeNames, publicJob, rateJob, restoreJob, scanBoards, startEngine, step } from './engine.mjs';
 import { pipeline } from './search.mjs';
 import { setStatus, state } from './tracker.mjs';
+import { localToday } from '../../lib/local-today.mjs';
 import { DATA_NOTE, missingForApplying, sendApplication, writeDocs, writeOutcome } from './apply.mjs';
 
 // ── The rules: the ones your daily search follows (modes/_custom.md) ──
@@ -34,6 +35,8 @@ export function blacklist(md) {
     try { const h = new URL(url).hostname; return h === name.toLowerCase() || h.endsWith(`.${name.toLowerCase()}`); } catch { return false; }
   });
 }
+/** How many jobs you applied to today, by hand or by a run. */
+export const sentToday = ({ log }) => new Set(log.filter((e) => e.to === 'Applied' && e.date === localToday()).map((e) => e.num)).size;
 /** Why a rated job isn't applied to, or null when it should be. */
 export function whyNot(row, applied, blocked) {
   if (!row) return 'its rating is not in your job list';
@@ -46,7 +49,7 @@ export function whyNot(row, applied, blocked) {
 
 // ── The run's memory: data/dashboard-run.json ──
 const FILE = join(ROOT, 'data', 'dashboard-run.json');
-const DAYS_30 = 30 * 86400e3;
+const DAY = 86400e3;
 const saved = () => { try { return JSON.parse(read(FILE)) || {}; } catch { return {}; } };
 function save(j, passed) {
   const { id, kind, title, meta, state: s, steps, startedAt, endedAt, error, result, run } = j;
@@ -155,6 +158,7 @@ export const real = { scan: scanBoards, look: quickLook, rate: async (j, { url, 
 // The demo keeps the rules and swaps every step that reaches outside for a pretend one
 const steps = DEMO ? (await import('./demo-run.mjs')).demo : real;
 const BATCH = 12, SIDE = 2; // companies rated side by side
+const A_DAY = 60; // new postings a daily search reads, so a first day doesn't use up your plan
 
 /** The whole run. `do_` holds the steps that reach the outside, so the rules can be tested without them. */
 export async function run(j, codes, passed, do_ = real, keep = () => save(j, passed)) {
@@ -162,19 +166,28 @@ export async function run(j, codes, passed, do_ = real, keep = () => save(j, pas
   let broken = null; // what ended the run in one of the companies side by side: the others stop too
   const stopped = () => { if (signal.aborted) throw new Error('Stopped.'); if (broken) throw broken; };
   const set = (i, s, why = '') => { i.state = s; i.why = why; i.at = Date.now(); keep(); };
-  const later = (i, why) => { passed[i.url] = { why, at: Date.now() }; };
+  const later = (i, why, more) => { passed[i.url] = { why, at: Date.now(), ...more }; };
   const blocked = blacklist(read(join(ROOT, 'data', 'blacklist.md')));
   // Companies already dealt with: applied to, or with an application that waits on you or may have been sent
   const taken = (st = do_.state()) => new Set([...appliedTo(st), ...r.items.filter((i) => WAITING.has(i.state)).map((i) => companyKey(i.company))]);
   const rowOf = (i) => do_.state().rows.find((x) => (i.num ? x.num === i.num : i.report && x.report === i.report));
+
+  // The daily search (daily.mjs) stops at its goal: applications sent today, yours included and any that
+  // may have been sent, or good matches when it leaves applying to you
+  const met = () => Boolean(r.goal) && r.goal <= (r.send === false ? r.items.filter((i) => i.state === 'ready').length
+    : sentToday(do_.state()) + r.items.filter((i) => i.state === 'unsure' && i.at >= new Date().setHours(0, 0, 0, 0)).length);
 
   // 1. Find. The jobs already waiting for these countries count too, so a board that is down doesn't end the run.
   r.stage = 'find'; keep();
   try { const s = await do_.scan(j, codes); r.added = s.added; r.failed = s.failed; } catch (e) { stopped(); r.scanError = e.message; }
   stopped();
   const known = new Set([...r.items.map((i) => postingKey(i.url)), ...do_.state().rows.filter((x) => x.url).map((x) => postingKey(x.url))]);
+  const had = taken();
+  let fresh = 0;
   for (const i of pipeline({ places: codes, limit: Infinity }).items) {
-    if (known.has(postingKey(i.url)) || passed[i.url]) continue;
+    if (known.has(postingKey(i.url)) || (passed[i.url] && (r.daily || !passed[i.url].failed))) continue;
+    if (r.daily && (blocked(i) || had.has(companyKey(i.company)))) continue; // they would use up the day's reading
+    if (r.daily && fresh++ >= A_DAY) break; // the newest come first; the rest wait for tomorrow
     known.add(postingKey(i.url));
     r.items.push({ url: i.url, company: i.company, title: i.title, location: i.location, state: 'found', why: '' });
   }
@@ -224,6 +237,7 @@ export async function run(j, codes, passed, do_ = real, keep = () => save(j, pas
   });
   const doCompany = async (group) => {
     for (const i of group) {
+      if (met()) return;
       // A great match is applied to at once; the company's other jobs then need no rating
       if (group.some((x) => x.state === 'to-apply' && x.score >= GREAT)) await applying(() => applyTo(group));
       if (i.state !== 'to-rate') continue;
@@ -236,7 +250,7 @@ export async function run(j, codes, passed, do_ = real, keep = () => save(j, pas
         if (!row) { set(i, 'failed', 'The posting could not be read, so it has no rating.'); continue; }
         Object.assign(i, { num: row.num, score: parseFloat(row.score) || null, company: row.company || i.company, title: row.role || i.title });
         const no = whyNot(row, taken(), blocked);
-        set(i, no ? 'rated' : 'to-apply', no || '');
+        set(i, no ? 'rated' : r.send === false ? 'ready' : 'to-apply', no || '');
       } catch (e) {
         if (signal.aborted || e instanceof UsageLimit || /usage limit/i.test(e.message)) { set(i, 'to-rate'); throw e; }
         set(i, 'failed', e.message);
@@ -245,8 +259,10 @@ export async function run(j, codes, passed, do_ = real, keep = () => save(j, pas
     if (group.some((x) => x.state === 'to-apply')) await applying(() => applyTo(group));
   };
   const applyTo = async (group) => {
+    if (r.send === false) return;
     for (const i of group.filter((x) => x.state === 'to-apply').sort((a, b) => b.score - a.score)) {
       stopped();
+      if (met()) return;
       // Look again right before sending: your daily search or you may have applied meanwhile
       const no = whyNot(rowOf(i), taken(), blocked);
       if (no) { set(i, 'rated', no); continue; }
@@ -302,28 +318,55 @@ export async function run(j, codes, passed, do_ = real, keep = () => save(j, pas
   const rank = (g) => (g.some((i) => i.state === 'to-apply') ? 0 : g.every((i) => vdabId(i.url)) ? 3 : g.some((i) => i.refused) ? 2 : 1);
   const todo = [...companies.values()].sort((a, b) => rank(a) - rank(b));
   await Promise.all(Array.from({ length: SIDE }, async () => {
-    try { while (todo.length && !broken) await doCompany(todo.shift()); } catch (e) { broken ??= e; }
+    try { while (todo.length && !broken && !met()) await doCompany(todo.shift()); } catch (e) { broken ??= e; }
   }));
   if (broken) throw broken;
+  // What a daily search couldn't read or rate rests a week, or it would take each day's place again
+  if (r.daily) for (const i of r.items) if (i.state === 'failed' && !i.num) later(i, i.why, { failed: true });
+  r.met = met();
   r.stage = 'done';
+}
+
+const remembered = () => {
+  const { last, passed = {} } = saved();
+  for (const [url, p] of Object.entries(passed)) if (Date.now() - p.at > (p.failed ? 7 : 30) * DAY) delete passed[url];
+  return { last, passed };
+};
+// What waits on you stays listed, whichever run it came from, until your job list says it's settled
+const waits = () => { const { rows } = state(); return (i) => WAITING.has(i.state) && rows.some((x) => x.num === i.num && x.status === 'Evaluated'); };
+function go(j, codes, passed, ready = async () => {}) {
+  ready().then(() => run(j, codes, passed, steps)).then(() => finish(j, {}), (e) => {
+    fail(j, e instanceof UsageLimit || /usage limit/i.test(e.message) ? new Error('Your Claude plan has reached its limit for now. Press the button again later to go on from here.') : e);
+  }).finally(() => save(j, passed));
+  return publicJob();
 }
 
 export function runCountries(codes) {
   if (!codes.length) throw Object.assign(new Error('Pick a country on the map first.'), { code: 409 });
   const missing = !DEMO && missingForApplying();
   if (missing) throw Object.assign(new Error(missing), { code: 409 });
-  const { last, passed = {} } = saved();
-  for (const [url, p] of Object.entries(passed)) if (Date.now() - p.at > DAYS_30) delete passed[url];
+  const { last, passed } = remembered();
   const j = begin('auto', `Find, rate and apply: ${placeNames(codes)}`, { places: codes });
-  // What a stopped run for (some of) these countries left open goes first. What waits on you stays listed,
-  // whichever countries it came from, until your job list says it's settled. The finished
-  // ones stay for the count, and a failed one isn't rated again until a new run.
-  const { rows } = state();
-  const waits = (i) => WAITING.has(i.state) && rows.some((x) => x.num === i.num && x.status === 'Evaluated');
-  const same = last?.meta?.places?.length && last.meta.places.every((c) => codes.includes(c));
-  j.run = { stage: 'find', items: unfinished(last?.run?.items || []).filter((i) => waits(i) || (same && (OPEN.has(i.state) || i.state === 'found' || (last.state !== 'done' && ['passed', 'rated', 'applied', 'closed', 'failed'].includes(i.state))))) };
-  run(j, codes, passed, steps).then(() => finish(j, {}), (e) => {
-    fail(j, e instanceof UsageLimit || /usage limit/i.test(e.message) ? new Error('Your Claude plan has reached its limit for now. Press the button again later to go on from here.') : e);
-  }).finally(() => save(j, passed));
-  return publicJob();
+  // What a stopped run for (some of) these countries left open goes first. The finished ones stay
+  // for the count, and a failed one isn't rated again until a new run.
+  const wait = waits(), same = last?.meta?.places?.length && last.meta.places.every((c) => codes.includes(c));
+  j.run = { stage: 'find', items: unfinished(last?.run?.items || []).filter((i) => wait(i) || (same && (OPEN.has(i.state) || i.state === 'found' || (last.state !== 'done' && ['passed', 'rated', 'applied', 'closed', 'failed'].includes(i.state))))) };
+  return go(j, codes, passed);
+}
+
+/** The daily search (daily.mjs): the same run over your whole search, up to a goal. It sends
+ *  applications only with `send`; without it, good matches are left in your list for you. */
+export function runDaily({ goal, send }) {
+  const missing = send && !DEMO && missingForApplying();
+  if (missing) throw Object.assign(new Error(missing), { code: 409 });
+  const { last, passed } = remembered();
+  const j = begin('auto', 'Daily search', { places: [], daily: true });
+  const wait = waits(), carry = last?.meta?.daily && last.run;
+  const left = (i) => (i.state === 'to-apply' ? send : OPEN.has(i.state) || i.state === 'found');
+  // Going on with today's stopped search keeps its finished jobs in the count
+  const today = carry && last.state !== 'done' && new Date(last.startedAt).toDateString() === new Date().toDateString();
+  j.run = { stage: 'find', daily: true, goal, send: Boolean(send),
+    items: unfinished(last?.run?.items || []).filter((i) => wait(i) || (carry && (left(i) || (today && !OPEN.has(i.state) && !WAITING.has(i.state))))) };
+  // Nobody is watching: without a working AI every job would fail one by one, so check it first
+  return go(j, [], passed, DEMO ? undefined : async () => { step(j, 'Starting the AI engine'); await startEngine(); await pickCli(); });
 }

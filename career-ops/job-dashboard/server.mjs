@@ -11,6 +11,7 @@
 //   followups.mjs a follow-up marked done or skipped, written to follow-ups.md
 //   engine.mjs    long tasks: find jobs, rate a job, make a CV, read a CV
 //   auto.mjs      find, rate and apply for the countries picked on the map, in one run
+//   daily.mjs     the same run every day at a time you choose, up to a goal
 //   apply.mjs     the CV, letter and form for one job; ai.mjs asks the AI for them
 //   demo-run.mjs  the pretend run of the demo
 // The page itself is public/index.html, app.css and app.js.
@@ -28,6 +29,7 @@ import { REGIONS } from './lib/regions.mjs';
 import { placeWords } from './lib/places.mjs';
 import { aiStatus, installEngine, runAi, runScan, stopJob, publicJob, importCv, saveCv } from './lib/engine.mjs';
 import { runCountries } from './lib/auto.mjs';
+import { dailyState, saveDaily, resumeDaily, startDaily } from './lib/daily.mjs';
 
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 // Only JSON from this page: a form or script on another website can't send it
@@ -53,6 +55,7 @@ const PAGE = {
   '/app.css': ['app.css', 'text/css; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/map.js': ['map.js', 'text/javascript; charset=utf-8'],
+  '/daily.js': ['daily.js', 'text/javascript; charset=utf-8'],
   '/run.js': ['run.js', 'text/javascript; charset=utf-8'],
   '/world-map.json': ['world-map.json', 'application/json'],
   ...Object.fromEntries([...new Set([...REGIONS.keys()].map((r) => r.slice(0, 2)))].map((c) => [`/regions/${c}.json`, [`regions/${c}.json`, 'application/json']])),
@@ -136,6 +139,7 @@ createServer((req, res) => {
     const json = (code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body ?? null)); };
     const failed = (e) => json(e.code === 409 ? 409 : 500, { ok: false, message: e.message });
     if (url.pathname === '/api/job') return json(200, publicJob());
+    if (url.pathname === '/api/daily' && req.method === 'GET') return json(200, dailyState());
     if (url.pathname === '/api/ai') return aiStatus().then((v) => json(200, v), failed);
     if (url.pathname === '/api/pipeline') {
       const fresh = url.searchParams.get('new') === '1' ? publicJob()?.result?.urls || [] : null;
@@ -150,7 +154,7 @@ createServer((req, res) => {
         return row ? markFollowup(row, b.action, b.undo === true).then((out) => json(out.ok ? 200 : 409, out), failed) : json(400, { ok: false, message: 'Unknown job' });
       }, () => json(400, { ok: false, message: 'Bad request' }));
     }
-    const ACTIONS = ['/api/ai/install', '/api/job/stop', '/api/find', '/api/auto', '/api/rate', '/api/tailor', '/api/search', '/api/cv/import', '/api/cv/save'];
+    const ACTIONS = ['/api/ai/install', '/api/job/stop', '/api/find', '/api/auto', '/api/daily', '/api/daily/resume', '/api/rate', '/api/tailor', '/api/search', '/api/cv/import', '/api/cv/save'];
     if (ACTIONS.includes(url.pathname) && req.method === 'POST') {
       // Same-origin JSON only: no other website can start a run or change your files.
       if (!sameOrigin(req)) { res.writeHead(403); return res.end(); }
@@ -162,6 +166,8 @@ createServer((req, res) => {
           if (url.pathname === '/api/job/stop') return json(200, stopJob());
           if (url.pathname === '/api/find') return json(200, runScan(areas(b?.places)));
           if (url.pathname === '/api/auto') return json(200, runCountries(areas(b?.places)));
+          if (url.pathname === '/api/daily') { resetSetup(); return json(200, saveDaily(b)); }
+          if (url.pathname === '/api/daily/resume') return json(200, resumeDaily());
           if (url.pathname === '/api/rate') {
             const input = typeof b.input === 'string' ? b.input.trim() : '';
             if (input.length < 12 || input.length > 60000) return json(400, { ok: false, message: 'Paste the job link, or the whole job description.' });
@@ -233,6 +239,7 @@ createServer((req, res) => {
     process.exit(1);
   })
   .listen(PORT, '127.0.0.1', () => {
+    startDaily();
     const tracker = resolveTrackerPath(ROOT);
     console.log(`Job dashboard: http://localhost:${PORT}`);
     console.log(DEMO ? 'Demo mode: made-up sample data. Run without --demo to see your own.' : `Data folder:   ${ROOT}`);

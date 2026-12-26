@@ -55,7 +55,7 @@ button:active:not(:disabled) { transform: translateY(1px); }
 /* Touch screens get 44px targets */
 @media (pointer: coarse) {
   .hbtn, .ibtn, .tmore, #toast button, aside summary { min-height: 44px; }
-  .form input[type=text], .form input[type=email], .form input[type=number], .form select { min-height: 44px; }
+  .form input[type=text], .form input[type=email], .form input[type=number], .form input[type=time], .form select { min-height: 44px; }
   .chips .chip button { width: 44px; height: 44px; }
   .ibtn, .hbtn.icon-only, #helpBtn { min-width: 44px; }
   .dl { row-gap: 6px; }
@@ -381,13 +381,14 @@ dl.kv dl.kv { grid-template-columns: minmax(100px, max-content) 1fr; }
 .form .f { display: grid; gap: 5px; }
 .form .f > label, .form legend { font-weight: 600; font-size: 13.5px; }
 .form .help { color: var(--muted); font-size: 12.5px; margin: 0; }
-.form input[type=text], .form input[type=email], .form input[type=number], .form select, .form textarea, .chips {
+.form input[type=text], .form input[type=email], .form input[type=number], .form input[type=time], .form select, .form textarea, .chips {
   font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 9px; width: 100%; }
 .form textarea { min-height: 120px; resize: vertical; }
 .form input:focus-visible, .form select:focus-visible, .form textarea:focus-visible { outline-offset: 0; border-color: var(--accent); }
 .form .row { display: flex; gap: 10px; flex-wrap: wrap; } .form .row > * { flex: 1; min-width: 120px; }
 .form fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
 .form .radio { display: flex; gap: 8px; align-items: center; font-size: 13.5px; cursor: pointer; }
+.form input:disabled { opacity: .5; }
 .form .radio input { accent-color: var(--accent); width: 16px; height: 16px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px; cursor: text; }
 .chips:focus-within { border-color: var(--accent); }

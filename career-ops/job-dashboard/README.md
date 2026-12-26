@@ -62,7 +62,8 @@ A fresh install shows a checklist; each step has a button and ticks itself off, 
 2. **Say what you're looking for.** Job titles, where you want to work, how (remote, hybrid, on-site), your salary range, and whether you need a visa sponsor. The answers go to `config/profile.yml` and `portals.yml`, and fill the target roles, salary and location sections of your scoring rules (`modes/_profile.md`) if they still hold the template.
 3. **Pick where to search.** career-ops comes with job boards and companies; switch them on or off.
 4. **Rate your first job.**
-5. **Link your email** (optional): see [Link your email](#link-your-email-optional).
+5. **Search every day** (optional): see [Daily search](#daily-search).
+6. **Link your email** (optional): see [Link your email](#link-your-email-optional).
 
 ### Find, rate and apply
 
@@ -72,6 +73,17 @@ A fresh install shows a checklist; each step has a button and ticks itself off, 
 - **Make my CV for this job**, in a rated job's panel, writes a CV tailored to that posting and saves the PDF next to the evaluation.
 
 One task runs at a time. A bar under the header says what it is doing in plain words, with a Stop button, and offers to open the result when it is done. It keeps running if you reload the page.
+
+### Daily search
+
+The dashboard can search by itself once a day. It is off until you turn it on, in the third step of the setup questions or under **Settings → Daily search**, where you can also change it or turn it off.
+
+- **Time:** when it starts. The computer must be on, with the dashboard running. A search missed that way starts when you next open the dashboard on the same day. If another task is running, it waits for it.
+- **What it does:** the same run as **Find, rate and apply**, over your whole search instead of picked countries. It reads up to 60 new postings a day, the newest first.
+- **Daily goal:** it stops once it has found this many jobs rated above 3. They wait in your list for you to apply.
+- **Send applications for me:** off by default. Turned on, it also **sends the application** for each job rated above 3 without asking first, and the goal is the number of applications sent that day, counting the ones you sent yourself. It needs the files listed under [How a run applies](#how-a-run-applies).
+
+If it stops, for example at your Claude plan's limit, press **Continue** in its panel. Otherwise it starts again the next day. A job it couldn't read or rate is left alone for a week.
 
 ### Your day
 
@@ -156,6 +168,7 @@ node paste-reply.mjs --file email.txt
 | Find new jobs | `data/pipeline.md`, `data/scan-history.tsv` | career-ops' `scan.mjs` |
 | Rate a job, Make my CV | a report, a tracker row, a PDF | career-ops' web app (`web/`), the same runs its own pages start |
 | Find, rate and apply | everything the two rows above change; `output/applications-<date>/<job>/` and `WAITING-ON-<YOUR NAME>.md`; the job's status; `data/dashboard-run.json` | your CV and letter from `resume.tex` and `cover-letter.tex`; `set-status.mjs` |
+| Save (daily search) | `data/dashboard-daily.json`; from then on, once a day, what a Find, rate and apply run changes, without the application files and form unless you turned on sending | the dashboard starts the run itself |
 | Make my CV (while it runs) | a short note in `modes/_profile.md`, removed when the run ends | see [Make my CV and the fact check](#make-my-cv-and-the-fact-check) |
 | Save as my CV | `cv.md` (with a backup) | career-ops' web app |
 
@@ -196,11 +209,12 @@ job-dashboard/
 │   ├── places.mjs      which countries a job is in, for the map
 │   ├── regions.mjs     the regions inside a country, and their cities
 │   ├── auto.mjs        find, rate and apply: the run, its rules and its memory
+│   ├── daily.mjs       starts that run every day at your time, up to your goal
 │   ├── apply.mjs       the CV and letter for one job, and its application form
 │   ├── ai.mjs          one question to Claude Code, with no tools or only a browser
 │   ├── demo-run.mjs    the pretend run of the demo
 │   └── cv-fix.mjs      gets Make my CV past the fact check and the page limit
-├── public/             the page: index.html, app.css, app.js, map.js, run.js, world-map.json, regions/, the font and icon (no build step, no framework)
+├── public/             the page: index.html, app.css, app.js, map.js, run.js, daily.js, world-map.json, regions/, the font and icon (no build step, no framework)
 ├── scripts/            double-click launchers and the Windows installer
 ├── docs/               screenshots, the brand and the Gmail check prompt
 ├── demo/               made-up sample data for --demo
