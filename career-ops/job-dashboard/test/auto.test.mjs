@@ -10,8 +10,9 @@ mkdirSync(join(root, 'data'));
 process.env.CAREER_OPS_ROOT = root;
 delete process.env.CAREER_OPS_DATA_DIR; delete process.env.CAREER_OPS_TRACKER;
 const PIPE = (jobs) => writeFileSync(join(root, 'data', 'pipeline.md'), `# Pipeline\n\n## Pending\n\n${jobs.map(([url, co, t]) => `- [ ] ${url} | ${co} | ${t} | Oslo, Norway`).join('\n')}\n`);
-const { run, whyNot, appliedTo, blacklist, companyKey, unfinished } = await import('../lib/auto.mjs');
+const { run, whyNot, appliedTo, blacklist, companyKey, unfinished, vdabText } = await import('../lib/auto.mjs');
 const { tex, cvTex, letterTex, saysNot, shown } = await import('../lib/apply.mjs');
+const { reportFor } = await import('../lib/engine.mjs');
 const { UsageLimit } = await import('../lib/ai.mjs');
 
 const u = (n) => `https://jobs.example.com/jobs/${n}`;
@@ -24,7 +25,7 @@ function setup(jobs, scores, over = {}, rows = []) {
   const steps = {
     scan: async () => ({ added: jobs.length, failed: 0 }),
     look: async (part) => part.map(() => ({ rate: true, why: '' })),
-    rate: async (_, url) => { const num = 100 + rows.length; rows.push({ num, url, report: `reports/${num}.md`, score: `${scores[url][0]}/5`, status: scores[url][1] || 'Evaluated', ...byUrl.get(url) }); return `reports/${num}.md`; },
+    rate: async (_, { url }) => { const num = 100 + rows.length; rows.push({ num, url, report: `reports/${num}.md`, score: `${scores[url][0]}/5`, status: scores[url][1] || 'Evaluated', ...byUrl.get(url) }); return `reports/${num}.md`; },
     docs: async () => ({ folder: 'output/x' }),
     send: async (i) => { calls.sent.push(i.url); return { state: 'applied', confirmation: 'Thanks for applying' }; },
     outcome: (i, s) => calls.outcome.push([i.url, s.state]),
@@ -54,7 +55,7 @@ test('one application per company, for its best-rated job, and none where you al
 
 test('a form that may have been sent is never sent again', async () => {
   const lost = Object.assign(new Error('It took longer than 15 minutes.'), { mayBeSent: true });
-  const t = setup([[u(1), 'A', 'Dev'], [u(2), 'A', 'Dev 2']], { [u(1)]: [4], [u(2)]: [3.5] }, { send: async () => { throw lost; } });
+  const t = setup([[u(1), 'A', 'Dev'], [u(2), 'A', 'Dev 2']], { [u(1)]: [3.9], [u(2)]: [3.5] }, { send: async () => { throw lost; } });
   await t.go();
   assert.equal(t.at(u(1)).state, 'unsure');
   assert.equal(t.at(u(2)).state, 'rated');
@@ -67,7 +68,7 @@ test('Claude\'s limit stops the run and keeps its place', async () => {
   let n = 0;
   const t = setup([[u(1), 'A', 'Dev'], [u(2), 'B', 'Dev']], {}, { rate: async () => { n++; throw new UsageLimit('limit'); } });
   await assert.rejects(t.go(), UsageLimit);
-  assert.equal(n, 1);
+  assert.ok(n <= 2); // the one beside it had already begun
   assert.deepEqual(t.j.run.items.map((i) => i.state), ['to-rate', 'to-rate']);
 });
 
@@ -129,4 +130,96 @@ test('a company whose form waits on you gets no second application in a later ru
     assert.deepEqual(t.calls.sent, [u(3)]);
     assert.equal(t.at(u(1)).state, state);
   }
+});
+
+test('a site that refuses gets one more try at the end, then the job is left for you', async () => {
+  const looks = [], other = "https://careers.example.org/3";
+  const t = setup([[u(1), 'A', 'Dev'], [u(2), 'B', 'Dev'], [other, 'C', 'Dev']], { [u(2)]: [2], [other]: [4] }, {
+    look: async (part, _, again = false) => { looks.push([part.map((i) => i.url), again]); return part.map((i) => (i.url === u(1) || (i.url === other && !again) ? { refused: true } : { rate: true, why: '' })); } });
+  await t.go();
+  assert.deepEqual(looks, [[[u(1), u(2), other], false], [[u(1)], true], [[other], true]]);
+  assert.equal(t.at(u(1)).state, 'failed');
+  assert.match(t.at(u(1)).why, /Open it yourself/);
+  assert.equal(t.rows[0].url, u(2)); // the readable one was rated first
+  assert.deepEqual(t.calls.sent, [other]);
+});
+
+test('a second look that goes wrong costs only that job, not the run', async () => {
+  const t = setup([[u(1), 'A', 'Dev'], [u(2), 'B', 'Dev']], { [u(2)]: [4] }, {
+    look: async (part, _, again = false) => { if (again && part[0].url === u(1)) throw new Error('It took longer than 6 minutes.'); return part.map(() => (again ? { rate: true, why: '' } : { refused: true })); } });
+  await t.go();
+  assert.equal(t.at(u(1)).state, 'failed');
+  assert.deepEqual(t.calls.sent, [u(2)]);
+});
+
+test('a site that says no again is not asked for its other postings', async () => {
+  const looks = [];
+  const t = setup([[u(1), 'A', 'Dev'], [u(2), 'B', 'Dev'], [u(3), 'C', 'Dev']], {}, {
+    look: async (part, _, again = false) => { if (again) looks.push(part[0].url); return part.map(() => ({ refused: true })); } });
+  await t.go();
+  assert.deepEqual(looks, [u(1)]);
+  assert.deepEqual([1, 2, 3].map((n) => t.at(u(n)).state), ['failed', 'failed', 'failed']);
+});
+
+test('companies are rated two at a time, but forms are sent one at a time', async () => {
+  let now = 0, most = 0, forms = 0, mostForms = 0;
+  const pause = () => new Promise((r) => setTimeout(r, 5)), rows = [];
+  const t = setup([1, 2, 3, 4].map((n) => [u(n), `Co${n}`, 'Dev']), {}, {
+    rate: async (_, { url }) => { most = Math.max(most, ++now); await pause(); now--; const num = 100 + rows.length; rows.push({ num, url, report: `reports/${num}.md`, score: '4/5', status: 'Evaluated', company: `Co${url.at(-1)}`, role: 'Dev' }); return `reports/${num}.md`; },
+    send: async () => { mostForms = Math.max(mostForms, ++forms); await pause(); forms--; return { state: 'applied' }; } }, rows);
+  await t.go();
+  assert.equal(most, 2);
+  assert.equal(mostForms, 1);
+  assert.ok(t.j.run.items.every((i) => i.state === 'applied'));
+});
+
+test('two names for one company still get one application', async () => {
+  const rows = [], t = setup([[u(1), 'Brightpine', 'Dev'], [u(2), 'ictjob.be - Brightpine', 'Dev']], {}, {
+    rate: async (_, { url }) => { const num = 100 + rows.length; rows.push({ num, url, report: `reports/${num}.md`, score: '4/5', status: 'Evaluated', company: 'Brightpine', role: 'Dev' }); return `reports/${num}.md`; } }, rows);
+  await t.go();
+  assert.equal(t.calls.sent.length, 1);
+});
+
+test('a limit reached in one company stops the one beside it, and both keep their place', async () => {
+  const t = setup([[u(1), 'A', 'Dev'], [u(2), 'B', 'Dev'], [u(3), 'C', 'Dev']], { [u(2)]: [4] }, {});
+  const rate = async (j, { url }) => { if (url === u(1)) throw new UsageLimit('limit'); await new Promise((r) => setTimeout(r, 5)); t.rows.push({ num: 100, url, report: 'reports/100.md', score: '4/5', status: 'Evaluated', company: 'B', role: 'Dev' }); return 'reports/100.md'; };
+  const steps = { rate };
+  const t2 = setup([[u(1), 'A', 'Dev'], [u(2), 'B', 'Dev'], [u(3), 'C', 'Dev']], {}, steps, t.rows);
+  await assert.rejects(t2.go(), UsageLimit);
+  assert.deepEqual(t2.j.run.items.map((i) => i.state), ['to-rate', 'to-apply', 'to-rate']);
+  assert.deepEqual(t2.calls.sent, []);
+});
+
+test('VDAB postings are read from the data their page loads', () => {
+  const text = vdabText({ functie: { naam: '.NET Developer', omschrijving: { markdown: 'Build APIs.' } }, profiel: { talenKennis: [{ taalCode: { label: 'Nederlands' }, scoreCode: { label: 'Zeer goed' } }], vereisteKwalificaties: { markdown: 'C#' } } });
+  assert.equal(text, '.NET Developer\n\nLanguages asked: Nederlands: Zeer goed\n\nBuild APIs.\n\nC#');
+  assert.equal(vdabText({}), '');
+});
+
+test('a job that takes a new account is skipped, not left for you, and so are the company\'s others', async () => {
+  const tries = [];
+  const t2 = setup([[u(1), 'A', 'Dev'], [u(2), 'A', 'Dev 2'], [u(3), 'B', 'Dev']], { [u(1)]: [3.9], [u(2)]: [3.5], [u(3)]: [4] }, {
+    send: async (i) => { tries.push(i.url); return { state: i.url === u(3) ? 'applied' : 'account' }; } });
+  await t2.go();
+  assert.deepEqual(tries.sort(), [u(1), u(3)]);
+  assert.deepEqual([t2.at(u(1)), t2.at(u(2))].map((i) => [i.state, i.why]), Array(2).fill(['rated', 'Needs a new account']));
+  assert.deepEqual(t2.rows.map((r) => r.status).sort(), ['Applied', 'SKIP', 'SKIP']);
+  assert.deepEqual(t2.calls.outcome, [[u(3), 'applied']]); // nothing on your waiting list
+});
+
+test('an evaluation that names the employer\'s link is still found, another company\'s is not', () => {
+  const body = (url) => `# X\n\n**URL:** ${url}\n`, board = 'https://board.example.com/jobs/1';
+  assert.ok(reportFor('reports/378-north-harbour-2026-12-24.md', body('https://north.example.org/job/9'), board, 'North Harbour'));
+  assert.ok(!reportFor('reports/379-copperleaf-2026-12-24.md', body('https://north.example.org/job/9'), board, 'North Harbour'));
+  assert.ok(!reportFor('reports/378-north-harbour-2026-12-24.md', body('https://board.example.com/jobs/2'), board, 'North Harbour'));
+});
+
+test('a great match is applied to at once, and Belgian agency jobs come last', async () => {
+  const order = [], rows = [], vdab = 'https://www.vdab.be/vindeenjob/vacatures/1';
+  const t = setup([[vdab, 'Agency', 'Dev'], [u(1), 'A', 'Dev'], [u(2), 'A', 'Dev 2'], [u(3), 'B', 'Dev']], {}, {
+    rate: async (_, { url, company }) => { order.push(url); const num = 100 + rows.length; rows.push({ num, url, report: `reports/${num}.md`, score: `${url === u(1) ? 4.2 : 2}/5`, status: 'Evaluated', company, role: 'Dev' }); return `reports/${num}.md`; } }, rows);
+  await t.go();
+  assert.deepEqual(t.calls.sent, [u(1)]);
+  assert.equal(t.at(u(2)).state, 'passed');
+  assert.deepEqual([order.includes(u(2)), order.at(-1)], [false, vdab]);
 });
