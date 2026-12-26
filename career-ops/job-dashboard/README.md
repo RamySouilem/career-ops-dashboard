@@ -222,7 +222,7 @@ job-dashboard/
 └── test/               npm run jobs:test
 ```
 
-It has no dependencies beyond what career-ops installs, and imports career-ops' own modules (`path-resolver.mjs`, `tracker-parse.mjs`, `followup-cadence.mjs`, `lib/personalization.mjs`) instead of copying them. AI runs go through career-ops' web app, which grants the AI only the tools each kind of run needs; only a run that applies also starts Claude Code itself, with no tools at all, or with only a browser window for the form.
+It has no dependencies beyond what career-ops installs, and imports career-ops' own modules (`path-resolver.mjs`, `tracker-parse.mjs`, `followup-cadence.mjs`, `lib/personalization.mjs`) instead of copying them. AI runs go through career-ops' web app, which grants the AI only the tools each kind of run needs; only **Find, rate and apply** and the daily search also start Claude Code themselves, with no tools at all, or with only a browser window for the form.
 
 ## Design
 

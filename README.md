@@ -142,7 +142,7 @@ How it fits together:
 
 - The dashboard reads the files career-ops writes (`data/applications.md`, `reports/`, `output/`, `config/profile.yml`, `portals.yml`) and follows career-ops' data root rules.
 - Every change goes through career-ops' own scripts (`set-status.mjs`, `close-stale.mjs`, `scan.mjs`) or edits one YAML key at a time, keeping your comments.
-- AI runs go through career-ops' web app (`web/`), which the dashboard starts on the next port up. That app grants the AI only the tools each kind of run needs, so those runs get no more access than career-ops itself gives them. Applying also starts Claude Code itself, with no tools, or with only a browser window for the form.
+- AI runs go through career-ops' web app (`web/`), which the dashboard starts on the next port up. That app grants the AI only the tools each kind of run needs, so those runs get no more access than career-ops itself gives them. **Find, rate and apply** and the daily search also start Claude Code themselves, with no tools, or with only a browser window for the form.
 
 For career-ops itself (every mode, the CLI workflow, scoring, the tracker), read [the career-ops README](career-ops/README.md) and [its docs](https://career-ops.org/docs).
 
