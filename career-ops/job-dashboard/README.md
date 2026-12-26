@@ -67,7 +67,7 @@ A fresh install shows a checklist; each step has a button and ticks itself off, 
 
 ### Find, rate and apply
 
-- **Find, rate and apply** does the whole search for the countries you pick on the map, in one press. It checks your job boards for that place, reads each posting and leaves out clear mismatches, rates the rest, then writes a CV summary and letter and **sends the application** for each job rated above 3, without asking first. A panel over Live activity shows where every job stands, with Stop and Resume. See [How a run applies](#how-a-run-applies).
+- **Find, rate and apply** does the whole search for the countries you pick on the map, in one press. It checks your job boards for that place, reads each posting and leaves out clear mismatches, rates the rest, then writes a CV summary and letter and **sends the application** for each job rated above 3, without asking first. A panel over Live activity shows where every job stands, with Stop and Continue. See [How a run applies](#how-a-run-applies).
 - **Find new jobs** checks every job board, search and company that is switched on (career-ops' `scan.mjs`, no AI tokens). The jobs it finds wait in a list you can search; press **Rate** on the ones worth a closer look.
 - **Rate a job** takes a job link or a pasted description. The AI reads the posting and your CV, scores the fit, writes an evaluation, and adds the job to your list.
 - **Make my CV for this job**, in a rated job's panel, writes a CV tailored to that posting and saves the PDF next to the evaluation.
@@ -113,6 +113,7 @@ What steers your results, read from your own files, with a note on how each one 
 
 - **Job search:** what you're looking for (editable, the same questions as setup), the job boards, search queries and companies with On and Off switches, and the title and location filters.
 - **Profile, Skills, Scoring rules:** `config/profile.yml`, the skills in `cv.md` (with a button to upload a newer CV), and `modes/_profile.md` and `modes/_custom.md`.
+- **Daily search:** the time, the daily goal, and whether it sends applications. See [Daily search](#daily-search).
 - **Email:** the steps to link your email and when it was last checked.
 
 Contact details and saved form answers are never shown.
@@ -221,7 +222,7 @@ job-dashboard/
 └── test/               npm run jobs:test
 ```
 
-It has no dependencies beyond what career-ops installs, and imports career-ops' own modules (`path-resolver.mjs`, `tracker-parse.mjs`, `followup-cadence.mjs`, `lib/personalization.mjs`) instead of copying them. AI runs go through career-ops' web app, which grants the AI only the tools each kind of run needs; only **Find, rate and apply** also starts Claude Code itself, with no tools at all, or with only a browser window for the form.
+It has no dependencies beyond what career-ops installs, and imports career-ops' own modules (`path-resolver.mjs`, `tracker-parse.mjs`, `followup-cadence.mjs`, `lib/personalization.mjs`) instead of copying them. AI runs go through career-ops' web app, which grants the AI only the tools each kind of run needs; only **Find, rate and apply** and the daily search also start Claude Code themselves, with no tools at all, or with only a browser window for the form.
 
 ## Design
 
@@ -246,7 +247,7 @@ The logo, palette and font licence are in `docs/brand/`, made with [brand-identi
 - It answers only requests addressed to `localhost` or `127.0.0.1`, so other websites can't read your job data, even through DNS rebinding.
 - Every change, and every button that starts a task, is a JSON POST that only works from the dashboard's own page. The demo allows only its pretend run and status changes, on its temporary copy.
 - The AI part listens on 127.0.0.1 only, and is started by the dashboard with your data folder.
-- **Find, rate and apply** gives your contact details, CV and saved answers to the AI that fills in the form. That AI reads web pages, so it can't open files or run commands, and can attach only the two PDFs made for that job.
+- **Find, rate and apply**, and the daily search when it sends for you, give your contact details, CV and saved answers to the AI that fills in the form. That AI reads web pages, so it can't open files or run commands, and can attach only the two PDFs made for that job.
 - Files are served only from `output/`, `reports/` and `jds/`. HTML files are shown sandboxed, with scripts off.
 - Job postings are data: the dashboard never follows text inside them, and the AI runs use career-ops' own posting guard.
 - Links from emails and reports open only if they are `http(s)`; Gmail links only if they point at `mail.google.com`.
