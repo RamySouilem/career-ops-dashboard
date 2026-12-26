@@ -38,7 +38,7 @@ function runLeft(items, left, since) {
   const min = (ends.at(-1) - ends[0]) / (ends.length - 1) * left / 6e4;
   return min < 55 ? `about ${Math.max(5, Math.round(min / 5) * 5)} min left` : `about ${Math.round(min / 60)} h left`;
 }
-const ENDED = new Set(['rated', 'failed', 'applied', 'closed', 'needs-you', 'unsure']);
+const ENDED = new Set(['rated', 'ready', 'failed', 'applied', 'closed', 'needs-you', 'unsure']);
 
 function renderRun(job) {
   const el = $('run');
@@ -54,6 +54,7 @@ function renderRun(job) {
   }
   const { run } = job, items = run.items || [], on = job.state === 'running';
   runView.places = job.meta?.places || [];
+  runView.daily = Boolean(job.meta?.daily);
   const at = (...states) => items.filter((i) => states.includes(runState(i)));
   // Only what changed is redrawn, so an opened list stays where you scrolled it and the keyboard keeps its place
   const put = (sel, html) => { if (runView.html[sel] !== html) { runView.html[sel] = html; el.querySelector(sel).innerHTML = html; } };
@@ -76,13 +77,13 @@ function renderRun(job) {
   const spin = '<span class="spin" aria-hidden="true"></span>', count = `<b>${fit - left}</b> of ${fit} done`;
   const ended = /has reached its limit/.test(job.error || '') ? 'Paused at your Claude limit' : esc((job.error || 'Stopped').replace(/\s*Press the button again.*$/, '').replace(/\.$/, ''));
   put('.rnow', on ? (stage < 1 ? `${spin}Checking job boards` : stage === 1 ? `${spin}Reading <b>${read}</b> of ${items.length}` : count)
-    : job.state === 'done' ? (items.length ? `${icon('check')}Done` : 'No new jobs') : ended);
+    : job.state === 'done' ? (items.length ? `${icon('check')}${run.met ? `Goal of ${run.goal} reached` : 'Done'}` : 'No new jobs') : ended);
   put('.rtime', on ? (stage === 2 && runLeft(items, left, job.startedAt)) || minutes(Date.now() - job.startedAt) : stage === 2 ? count : minutes(job.endedAt - job.startedAt));
   el.querySelector('.rcap').title = [`Running for ${minutes((job.endedAt || Date.now()) - job.startedAt)}`, run.scanError && 'Job boards unreachable; used jobs found earlier', run.failed && `${run.failed} ${run.failed === 1 ? 'board' : 'boards'} didn't answer`].filter(Boolean).join('. ');
   // Folded, it still says when a job needs you
   put('.rbrief', you.length ? `<b>${you.length} need${you.length === 1 ? 's' : ''} you</b>` : stage === 2 ? `${fit - left} of ${fit}` : '');
   runFold();
-  put('[data-part="go"]', on || job.state === 'done' ? '' : `<button type="button" class="hbtn primary" data-run="resume">Continue</button><span>Applies above 3 without asking</span>`);
+  put('[data-part="go"]', on || job.state === 'done' ? '' : `<button type="button" class="hbtn primary" data-run="resume">Continue</button>${run.send === false ? '' : '<span>Applies above 3 without asking</span>'}`);
 
   // The jobs in hand, with how long each has taken so far
   put('[data-part="now"]', on && doing.length ? `<ul class="rlist">${doing.map((i) => runLine(i, `${NOW[i.state]}${i.at ? ` · ${minutes(Date.now() - i.at)}` : ''}`, spin)).join('')}</ul>` : '');
@@ -93,7 +94,7 @@ function renderRun(job) {
   const ok = `<span class="ok">${icon('check')}</span>`;
   const lists = {
     waiting: ['Waiting', waiting, (i) => runLine(i, i.state === 'to-apply' ? NOW[i.state] : '')],
-    sent: ['Applied', sent, (i) => runLine(i, i.state === 'applied' ? (i.why ? esc(i.why) : 'Sent') : 'By you', ok)],
+    sent: run.send === false ? ['Ready for you', at('ready'), (i) => runLine(i, 'Rated above 3', ok)] : ['Applied', sent, (i) => runLine(i, i.state === 'applied' ? (i.why ? esc(i.why) : 'Sent') : 'By you', ok)],
     low: ['Not applied', low, (i) => runLine(i, why(i))],
     passed: ['Skipped', passed, (i) => runLine(i, why(i))],
   };
@@ -108,7 +109,7 @@ function renderRun(job) {
   const tell = `${job.id}:${job.state}:${you.length}`;
   if (runView.told.startsWith(`${job.id}:`) && runView.told !== tell && document.hidden && typeof canNotify !== 'undefined' && canNotify && Notification.permission === 'granted' && localStorage.getItem('notify') !== 'off') {
     const more = you.length > Number(runView.told.split(':')[2]);
-    if (more || !on) new Notification(more ? `${you.at(-1).company} needs you` : job.title, { body: more ? you.at(-1).why || '' : `${sent.length} applied, ${you.length} waiting on you`, tag: 'job-run' }).onclick = () => window.focus();
+    if (more || !on) new Notification(more ? `${you.at(-1).company} needs you` : job.title, { body: more ? you.at(-1).why || '' : `${run.send === false ? `${at('ready').length} ready for you` : `${sent.length} applied`}, ${you.length} waiting on you`, tag: 'job-run' }).onclick = () => window.focus();
   }
   runView.told = tell;
 }
@@ -125,7 +126,7 @@ document.getElementById('run').onclick = async (e) => {
   if (b.dataset.run === 'all') { runView.all = true; return renderRun(job); }
   if (b.dataset.list) { runView.list = runView.list === b.dataset.list ? null : b.dataset.list; return renderRun(job); }
   if (b.dataset.run === 'stop') return busy(b, async () => { try { await api('/api/job/stop', {}); } catch (x) { toast(`Could not stop: ${x.message}`); } await pollJob(); });
-  if (b.dataset.run === 'resume') return busy(b, () => startJob('/api/auto', { places: runView.places }, 'the run'));
+  if (b.dataset.run === 'resume') return busy(b, () => (runView.daily ? startJob('/api/daily/resume', {}, 'the search') : startJob('/api/auto', { places: runView.places }, 'the run')));
   if (b.dataset.run === 'close') { localStorage.setItem('workSeen', String(runView.id)); $('run').hidden = true; return; }
   if (b.dataset.open) return openPreview(Number(b.dataset.open), 'report');
   if (b.dataset.folder) return busy(b, () => reveal(b.dataset.folder, b.dataset.co));

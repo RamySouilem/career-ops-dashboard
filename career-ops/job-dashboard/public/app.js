@@ -358,7 +358,7 @@ async function reveal(path, label) {
 }
 
 // Settings panel: the user-layer files that steer scans and scoring, read-only.
-const SET_TABS = [['search', 'Job search'], ['profile', 'Profile'], ['skills', 'Skills'], ['rules', 'Scoring rules'], ['email', 'Email']];
+const SET_TABS = [['search', 'Job search'], ['profile', 'Profile'], ['skills', 'Skills'], ['rules', 'Scoring rules'], ['daily', 'Daily search'], ['email', 'Email']];
 const human = (k) => String(k).replace(/_/g, ' ').replace(/\b(pdf|cv|url|api)\b/gi, (m) => m.toUpperCase()).replace(/^\w/, (c) => c.toUpperCase());
 function yv(v) {
   if (v == null || v === '') return '<span class="empty">Not set</span>';
@@ -432,6 +432,8 @@ function settingsRules(s) {
     + (s.rules ? `<div class="md">${md(s.rules)}</div>` : '')
     + (s.custom ? `<details class="sec"><summary><h2>House rules (modes/_custom.md)</h2></summary><div class="md">${md(s.custom)}</div></details>` : '');
 }
+const settingsDaily = () => tip('Checks your job boards at the time you pick, leaves out clear mismatches and rates the newest jobs, up to 60 a day.', 'It uses what you set under Job search. Its progress shows in a panel above Live activity.')
+    + `<div id="dailyBox">${skeleton(4)}</div>`;
 let settingsData = null;
 async function showSettings() {
   const tab = preview.tab;
@@ -446,8 +448,9 @@ async function showSettings() {
       settingsData = await res.json();
     }
     const s = settingsData;
-    body.innerHTML = `<div class="doc md">${{ search: settingsSearch, profile: settingsProfile, skills: settingsSkills, rules: settingsRules, email: settingsEmail }[tab](s)}</div>`;
+    body.innerHTML = `<div class="doc md">${{ search: settingsSearch, profile: settingsProfile, skills: settingsSkills, rules: settingsRules, daily: settingsDaily, email: settingsEmail }[tab](s)}</div>`;
     body.querySelectorAll('.sw').forEach((b) => b.onclick = () => flipSource(b));
+    if ($('dailyBox')) showDaily($('dailyBox'), 'sd');
     if ($('searchBox')) api('/api/search').then((x) => { $('searchBox').innerHTML = searchForm(x, 'ss'); bindSearchForm($('searchBox'), 'ss'); })
       .catch((e) => { $('searchBox').innerHTML = `<p class="empty">Could not read your search: ${esc(e.message)}</p>`; });
     body.querySelectorAll('[data-newcv]').forEach((b) => b.onclick = () => openWizard(1));
@@ -737,6 +740,7 @@ const SETUP = {
   profile: ['Say what you\'re looking for', 'Job titles, countries, salary and visa. Every rating is measured against them.', ['Answer the questions', () => openWizard(2)]],
   boards: ['Pick where to search', 'career-ops comes with job boards and companies to check. Switch them on or off.', ['Open job boards', () => openSettings('search')]],
   first: ['Rate your first job', 'Paste a job link, or check your job boards for new postings and pick one.', ['Rate a job', () => $('rateBtn').click()]],
+  daily: ['Search every day', 'Optional. Pick a time and a daily goal, and the dashboard finds and rates new jobs for you.', ['Set it up', () => openWizard(3)]],
   email: ['Link your email', 'Optional. Replies from companies then show up on each job.', ['Show me how', () => openSettings('email')]],
 };
 let setupData = null, setupAt = 0;
@@ -745,7 +749,7 @@ async function loadSetup(force) {
   setupAt = Date.now();
   try { const res = await fetch('/api/setup', { cache: 'no-store' }); if (res.ok) { setupData = await res.json(); renderSetup(); maybeTour(); } } catch { /* server offline: the live line says so */ }
 }
-const setupOpen = () => setupData && !setupData.demo && setupData.steps.some((s) => !s.done && s.key !== 'email') && localStorage.getItem('setupHidden') !== '1';
+const setupOpen = () => setupData && !setupData.demo && setupData.steps.some((s) => !s.done && !['daily', 'email'].includes(s.key)) && localStorage.getItem('setupHidden') !== '1';
 function renderSetup() {
   const el = $('setup');
   if (!setupOpen()) { el.hidden = true; return; }
@@ -1169,7 +1173,7 @@ function bindSearchForm(root, p, onSaved) {
   };
 }
 
-// Setup wizard: 1. your CV, 2. what you're looking for, 3. what to do next
+// Setup wizard: 1. your CV, 2. what you're looking for, 3. the daily search, 4. what to do next
 const wiz = { step: 1, done: null, seed: null, rules: [] };
 function openWizard(step) {
   wiz.step = step;
@@ -1178,7 +1182,7 @@ function openWizard(step) {
 }
 const fileData = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
 function paintWizard() {
-  $('wizSteps').innerHTML = ['Your CV', 'What you\'re looking for', 'Next'].map((t, i) => `<span${wiz.step === i + 1 ? ' aria-current="step"' : ''}>${i + 1}. ${t}</span>`).join('');
+  $('wizSteps').innerHTML = ['Your CV', 'What you\'re looking for', 'Every day', 'Next'].map((t, i) => `<span${wiz.step === i + 1 ? ' aria-current="step"' : ''}>${i + 1}. ${t}</span>`).join('');
   const b = $('wizBody'), hasCv = Boolean(setupData?.steps.find((s) => s.key === 'cv')?.done);
   const acts = (...x) => `<div class="dlgacts">${x.join('')}</div>`;
   const close = '<button type="button" class="tmore" data-z="close">Close</button>';
@@ -1212,6 +1216,10 @@ function paintWizard() {
       $('wizForm').innerHTML = searchForm(s, 'wz');
       bindSearchForm($('wizForm'), 'wz', (out) => { wiz.rules = out.rules || []; wiz.step = 3; paintWizard(); });
     }).catch((e) => { $('wizForm').innerHTML = `<p class="empty">Could not read your settings: ${esc(e.message)}</p>`; });
+  } else if (wiz.step === 3) {
+    b.innerHTML = `<p>The dashboard can look for jobs by itself, once a day. You can change this or turn it off later in Settings.</p><div id="wizDaily">${skeleton(4)}</div>`
+      + acts('<button type="button" class="tmore" data-z="back">Back</button>', '<button type="button" class="hbtn" data-z="skip">Skip</button>');
+    showDaily($('wizDaily'), 'wd', () => { wiz.step = 4; paintWizard(); });
   } else {
     b.innerHTML = `<p>Your search is set.${wiz.rules.length ? ` Your scoring rules now have your ${esc(wiz.rules.join(', ').toLowerCase())}.` : ''}</p>
       <p>Next, find new jobs or rate one you already have.</p>
@@ -1222,8 +1230,8 @@ function paintWizard() {
 }
 async function wizAct(z, btn) {
   if (z === 'close') return $('wizDlg').close();
-  if (z === 'skip') { wiz.step = 2; return paintWizard(); }
-  if (z === 'back') { wiz.step = 1; return paintWizard(); }
+  if (z === 'skip') { wiz.step++; return paintWizard(); }
+  if (z === 'back') { wiz.step--; return paintWizard(); }
   if (z === 'find') { $('wizDlg').close(); return openFind(false); }
   if (z === 'rate') { $('wizDlg').close(); return $('rateBtn').click(); }
   if (z === 'stop') { btn.disabled = true; try { await api('/api/job/stop', {}); } catch (e) { toast(`Could not stop: ${e.message}`); } return pollJob(); }
@@ -1251,3 +1259,5 @@ pollJob();
 
 load();
 setInterval(load, 5000);
+// The daily search starts by itself: notice it without a reload
+setInterval(() => { if (job?.state !== 'running' && !$('wizDlg').open) pollJob(); }, 30000);

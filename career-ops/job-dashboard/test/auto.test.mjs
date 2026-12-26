@@ -13,6 +13,7 @@ const PIPE = (jobs) => writeFileSync(join(root, 'data', 'pipeline.md'), `# Pipel
 const { run, whyNot, appliedTo, blacklist, companyKey, unfinished, vdabText } = await import('../lib/auto.mjs');
 const { tex, cvTex, letterTex, saysNot, shown } = await import('../lib/apply.mjs');
 const { reportFor } = await import('../lib/engine.mjs');
+const { localToday } = await import('../../lib/local-today.mjs');
 const { UsageLimit } = await import('../lib/ai.mjs');
 
 const u = (n) => `https://jobs.example.com/jobs/${n}`;
@@ -33,7 +34,7 @@ function setup(jobs, scores, over = {}, rows = []) {
     state: () => ({ rows: rows.map((r) => ({ ...r })), log: [] }), ...over,
   };
   const passed = {};
-  return { j, calls, rows, passed, go: () => run(j, ['NO'], passed, steps, () => {}), at: (url) => j.run.items.find((i) => i.url === url) };
+  return { j, calls, rows, passed, steps, go: () => run(j, ['NO'], passed, steps, () => {}), at: (url) => j.run.items.find((i) => i.url === url) };
 }
 
 test('applies only above 3, and only when the evaluation does not say skip', async () => {
@@ -222,4 +223,36 @@ test('a great match is applied to at once, and Belgian agency jobs come last', a
   assert.deepEqual(t.calls.sent, [u(1)]);
   assert.equal(t.at(u(2)).state, 'passed');
   assert.deepEqual([order.includes(u(2)), order.at(-1)], [false, vdab]);
+});
+
+test('a daily goal counts what you sent today and stops before the next form', async () => {
+  const rows = [], log = [{ num: 1, to: 'Applied', date: localToday() }, { num: 2, to: 'Applied', date: '2020-01-01' }];
+  const t = setup([1, 2, 3, 4].map((n) => [u(n), `Co${n}`, 'Dev']), Object.fromEntries([1, 2, 3, 4].map((n) => [u(n), [3.5]])), {}, rows);
+  t.steps.state = () => ({ rows: rows.map((r) => ({ ...r })), log });
+  t.steps.status = async ({ num, status }) => { rows.find((r) => r.num === num).status = status; log.push({ num, to: status, date: localToday() }); return { ok: true }; };
+  Object.assign(t.j.run, { daily: true, goal: 3, send: true });
+  await t.go();
+  assert.equal(t.calls.sent.length, 2);
+  assert.equal(t.j.run.met, true);
+});
+
+test('a daily search without sending never opens a form', async () => {
+  const t = setup([[u(1), 'A', 'Dev'], [u(2), 'B', 'Dev'], [u(3), 'C', 'Dev']], { [u(1)]: [4.5], [u(2)]: [2], [u(3)]: [3.2] });
+  Object.assign(t.j.run, { daily: true, goal: 5, send: false });
+  await t.go();
+  assert.deepEqual([t.calls.sent, t.calls.status, t.calls.outcome], [[], [], []]);
+  assert.deepEqual([1, 2, 3].map((n) => t.at(u(n)).state), ['ready', 'rated', 'ready']);
+  assert.equal(t.j.run.met, false);
+});
+
+test('a daily search reads 60 new postings at most, and rests the ones that failed', async () => {
+  const jobs = Array.from({ length: 70 }, (_, n) => [u(n + 1), `Co${n}`, 'Dev']);
+  const t = setup(jobs, {}, { rate: async () => { throw new Error('no answer'); } });
+  Object.assign(t.j.run, { daily: true, goal: 5, send: false });
+  await t.go();
+  assert.equal(t.j.run.items.length, 60);
+  assert.equal(Object.values(t.passed).filter((p) => p.failed).length, 60);
+  t.j.run = { items: [], daily: true, goal: 5, send: false };
+  await t.go();
+  assert.equal(t.j.run.items.length, 10);
 });

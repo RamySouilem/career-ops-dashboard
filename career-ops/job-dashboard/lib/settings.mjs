@@ -8,6 +8,7 @@ import { resolveTrackerPath } from '../../path-resolver.mjs';
 import { CODE, DASH, DEMO, ROOT, read } from './context.mjs';
 import { state, emailStatus } from './tracker.mjs';
 import { rulesState } from './search.mjs';
+import { dailyState } from './daily.mjs';
 
 // The user-layer files that steer scans and scoring, shown read-only on the Settings panel.
 const SETTINGS_FILES = { portals: 'portals.yml', profile: 'config/profile.yml', cv: 'cv.md', rules: 'modes/_profile.md', custom: 'modes/_custom.md' };
@@ -126,6 +127,7 @@ export async function setup() {
       { key: 'profile', done: ready('config/profile.yml') && rolesSet },
       { key: 'boards', done: ready('portals.yml') },
       { key: 'first', done: existsSync(resolveTrackerPath(ROOT)) && state().rows.length > 0 },
+      { key: 'daily', done: dailyState().on },
       { key: 'email', done: Boolean(emailStatus()) },
     ],
     unpersonalized: unpersonalized.map((u) => ({ path: u.path, impact: u.impact || '' })),
