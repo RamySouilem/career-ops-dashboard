@@ -170,12 +170,14 @@ If none of that works, the job card says which lines the check could not match, 
 
 ## How a run applies
 
-- **Which jobs:** rated above 3, not marked to skip by the evaluation, not on your do-not-apply list, and at a company you haven't applied to. A company gets one application, for its best-rated job. The tracker is checked again right before each form.
+- **Reading:** postings of one site are read one after another, with a pause in between. A site that refuses is left alone, tried once more later, and its jobs are then marked for you to open yourself.
+- **Which jobs:** rated above 3, not marked to skip by the evaluation, not on your do-not-apply list, and at a company you haven't applied to. A company gets one application, for its best-rated job; one rated 4 or more is applied to at once, without rating the company's others. Two companies are rated at a time, and applications go out one at a time. The tracker is checked again right before each form.
 - **CV and letter:** the AI writes only the CV's summary and the letter's paragraphs, from `cv.md` and `data/application-answers.md`. The rest is your own `resume.tex` (or `resume-fde.tex`). career-ops' fact check reads both first; naming something you haven't done is allowed in the letter.
 - **The form:** Claude Code fills it in with a browser window of its own, outside the visible screen, and has no other tools: no files, commands or other connections. It answers from your saved answers.
-- **Needs you:** it stops, and lists the job with a link and the finished files, at a CAPTCHA, an emailed code, an account or sign-in, or a required question your saved answers don't cover.
+- **Needs you:** it stops, and lists the job with a link and the finished files, at a CAPTCHA, an emailed code, or a required question your saved answers don't cover.
+- **Accounts:** it never makes one. A job that can't be applied to without a new account is marked `SKIP`, and the company's other jobs are left out. If your saved answers say you already have an account there, the job waits for you instead.
 - **Applied** means the page showed a confirmation after the form was sent. If it can't tell, the job says so and is never sent again by itself.
-- **Stopping:** Stop, Claude's usage limit or closing the dashboard ends the run. Press the button for the same countries to go on from there. Postings left out are remembered for 30 days.
+- **Stopping:** Stop, Claude's usage limit or closing the dashboard ends the run. Press the button for the same countries, or more, to go on from there. Jobs that couldn't be read or rated aren't tried again until that run is finished. Postings left out are remembered for 30 days.
 - It needs Claude Code, `pdflatex`, `resume.tex`, `cover-letter.tex`, `cv.md` and `data/application-answers.md` (your standard answers to form questions). `resume.tex` must have a `\section{Summary}`, and `cover-letter.tex` must open with "Dear Hiring Team,". A rating takes several minutes and uses your Claude plan.
 
 ## Code layout

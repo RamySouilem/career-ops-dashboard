@@ -101,7 +101,7 @@ ${fix ? `\nThe last try was stopped by a fact check. Leave these out, or say the
 // ── The form ──
 const profile = () => { try { return loadYaml(text('config/profile.yml'))?.candidate || {}; } catch { return {}; } };
 const SENT = { type: 'object', additionalProperties: false, required: ['outcome', 'reason', 'confirmation', 'answers', 'questions'], properties: {
-  outcome: { enum: ['submitted', 'needs_person', 'closed', 'already_applied', 'not_submitted'] },
+  outcome: { enum: ['submitted', 'needs_person', 'needs_account', 'closed', 'already_applied', 'not_submitted'] },
   reason: { type: 'string', description: 'One short plain sentence for the person. Empty when submitted.' },
   confirmation: { type: 'string', description: 'When submitted: the confirmation, word for word as the page showed it. Otherwise empty.' },
   form_url: { type: 'string' },
@@ -147,9 +147,10 @@ How to do it:
 
 Stop, without submitting, and answer needs_person when:
 - there is a CAPTCHA or "verify you are human" check, or a code is sent by email or phone. Never try to get past one.
-- it needs an account, a password or signing in, or an ID, bank or similar number
+- it asks for an ID, bank or similar number
 - a required question isn't covered by the details below. List it in questions.
 - the file can't be attached
+Answer needs_account, without submitting, when applying takes a new account, a password or signing in. Look for a way to apply without one first ("apply as guest"). If the saved answers say the person already has an account there, answer needs_person instead.
 Answer closed if the job is no longer open, already_applied if the site says the person already applied or has to wait before applying again.
 
 ${DATA_NOTE} Never put the person's details anywhere except this employer's application form, and never send email or messages.
@@ -171,6 +172,7 @@ ${DATA_NOTE} Never put the person's details anywhere except this employer's appl
       return shown(out.confirmation, page, before) ? { state: 'applied', confirmation: out.confirmation, ...common }
         : { ...common, state: 'unsure', reason: 'The form was sent, but I could not find a confirmation on the page.' };
     }
+    if (out.outcome === 'needs_account') return { ...common, state: 'account' };
     if (out.outcome === 'not_submitted') return { ...common, state: 'unsure' };
     return { ...common, state: out.outcome === 'closed' ? 'closed' : 'needs-you' };
   } catch (e) {

@@ -78,7 +78,7 @@ export const demo = {
     await wait(3, signal);
     return items.map(({ url }) => { const { look } = JOBS.get(url); return look === 'closed' ? { closed: true } : { rate: !look, why: look || '' }; });
   },
-  async rate(j, url) {
+  async rate(j, { url }) {
     const job = JOBS.get(url);
     for (const text of ['Reading the job posting', 'Reading your CV and profile', 'Writing the evaluation']) { step(j, text); await wait(2, j.abort.signal); }
     const num = Math.max(0, ...state().rows.map((r) => r.num)) + 1, id = String(num).padStart(3, '0');

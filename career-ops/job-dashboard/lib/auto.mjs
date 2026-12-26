@@ -8,14 +8,17 @@ import { join } from 'node:path';
 import { guardPosting } from '../../posting-guard.mjs';
 import { postingKey } from '../../url-key.mjs';
 import { CODE, DEMO, ROOT, read, slug } from './context.mjs';
+import { checkLivenessViaApi, isAtsPosting } from '../../liveness-api.mjs';
+import { VEJ_KEY_MONITOR } from '../../providers/vdab.mjs';
 import { ask, UsageLimit } from './ai.mjs';
 import { begin, fail, finish, pickCli, placeNames, publicJob, rateJob, restoreJob, scanBoards, startEngine, step } from './engine.mjs';
 import { pipeline } from './search.mjs';
 import { setStatus, state } from './tracker.mjs';
 import { DATA_NOTE, missingForApplying, sendApplication, writeDocs, writeOutcome } from './apply.mjs';
 
-// ── The rules: which jobs to rate, and which to apply to ──
+// ── The rules: the ones your daily search follows (modes/_custom.md) ──
 const APPLY_ABOVE = 3; // rated higher than this
+const GREAT = 4; // applied to without rating the company's other jobs first
 const SENT = new Set(['Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected']);
 export const companyKey = (name) => slug(String(name || '').replace(/\([^)]*\)/g, ' ')).split('-').filter((w) => !/^(gmbh|ag|se|ltd|limited|inc|llc|ab|as|asa|oy|bv|sa|sas|plc|co|corp|group)$/.test(w)).join('') || slug(String(name || ''));
 
@@ -72,18 +75,65 @@ if (!DEMO) {
 }
 
 // ── The quick look: which of the found jobs are worth a full rating ──
-const jd = (url) => new Promise((done) => execFile(process.execPath, [join(CODE, 'fetch-jd.mjs'), url, '--visible'],
+const fetchJd = (url) => new Promise((done) => execFile(process.execPath, [join(CODE, 'fetch-jd.mjs'), url, '--visible'],
   { cwd: CODE, env: { ...process.env, CAREER_OPS_ROOT: ROOT }, timeout: 45000, maxBuffer: 4e6, windowsHide: true },
   (err, out, e2) => {
     if (/^CLOSED_POSTING/m.test(`${out}\n${e2}`)) return done({ closed: true });
-    try { done({ text: err ? '' : guardPosting(out).clean.replace(/<\/?posting[^>]*>/gi, '').slice(0, 3500) }); } catch { done({ text: '' }); }
+    try { done({ text: err ? '' : guardPosting(out).clean.replace(/<\/?posting[^>]*>/gi, '').slice(0, 10000) }); } catch { done({ text: '' }); }
   }));
+// VDAB's pages are empty until a browser fills them, so read the data the page itself loads
+const vdabId = (url) => url.match(/^https:\/\/(?:www\.)?vdab\.be\/vindeenjob\/vacatures\/(\d+)/)?.[1];
+export function vdabText(d) {
+  const p = d?.profiel || {}, langs = (p.talenKennis || []).map((t) => [t.taalCode?.label, t.scoreCode?.label].filter(Boolean).join(': '));
+  return [d?.functie?.naam, langs.length && `Languages asked: ${langs.join('; ')}`, p.aanbod?.maximumBrutoloon && `Gross pay a month: €${p.aanbod.minimumBrutoloon || '?'} to €${p.aanbod.maximumBrutoloon}`,
+    d?.functie?.omschrijving?.markdown, p.vereisteKwalificaties?.markdown, p.aanbod?.aanbodEnVoordelen?.markdown].filter(Boolean).join('\n\n');
+}
+async function fetchVdab(url) {
+  try {
+    const res = await fetch(`https://www.vdab.be/rest/vindeenjob/v4/vacatures/${vdabId(url)}?preview=false`, { headers: { accept: 'application/json', 'vej-key-monitor': VEJ_KEY_MONITOR }, signal: AbortSignal.timeout(15000) });
+    const text = res.ok ? vdabText(await res.json()) : '';
+    return text && guardPosting(text).clean.replace(/<\/?posting[^>]*>/gi, '').slice(0, 10000);
+  } catch { return ''; }
+}
+// A site that refuses (403, 429) is left alone: nothing more is asked of it in this look, and each of
+// its postings gets one more try just before its rating, minutes after the last request to the site.
+const PAUSE = 5000, REST = 3 * 60e3;
+const asked = new Map(), refused = new Set(); // by host
+const texts = new Map(); // what each posting said, so its rating doesn't have to ask the site again
+const nap = (ms, signal) => new Promise((done, stop) => {
+  if (ms <= 0) return done();
+  const end = () => { clearTimeout(t); stop(new Error('Stopped.')); }, t = setTimeout(() => { signal.removeEventListener('abort', end); done(); }, ms);
+  signal.addEventListener('abort', end, { once: true });
+});
+/** Resolves to { text }, { closed } when its job board no longer lists it, or { refused }. */
+async function readPosting(url, signal, again) {
+  const { host } = new URL(url), page = !isAtsPosting(url); // job boards' own APIs are made for this
+  if (page && refused.has(host) && !again) return { refused: true };
+  if (page) await nap((asked.get(host) || 0) + (again ? REST : PAUSE) - Date.now(), signal);
+  signal.throwIfAborted();
+  const post = vdabId(url) ? { text: await fetchVdab(url) } : await fetchJd(url);
+  asked.set(host, Date.now());
+  if (post.text) texts.set(url, post.text);
+  if (post.closed || post.text) { refused.delete(host); return post; }
+  if (!page) return (await checkLivenessViaApi(url).catch(() => null))?.result === 'expired' ? { closed: true } : { text: '' };
+  const status = await fetch(url, { signal: AbortSignal.timeout(15000) }).then((res) => { res.body?.cancel(); return res.status; }, () => 0);
+  if (status !== 403 && status !== 429) return { text: '' };
+  refused.add(host);
+  return { refused: true };
+}
+/** One site's postings one after another, different sites side by side. */
+async function readAll(items, signal, again) {
+  const sites = new Map(), posts = [];
+  items.forEach(({ url }, n) => { const { host } = new URL(url); sites.set(host, [...(sites.get(host) || []), n]); });
+  await Promise.all([...sites.values()].map(async (list) => { for (const n of list) posts[n] = await readPosting(items[n].url, signal, again); }));
+  return posts;
+}
 const LOOK = { type: 'object', additionalProperties: false, required: ['jobs'], properties: { jobs: { type: 'array', items: {
   type: 'object', additionalProperties: false, required: ['n', 'rate', 'why'], properties: { n: { type: 'integer' }, rate: { type: 'boolean' }, why: { type: 'string', description: 'At most 12 plain words about the job, no pronouns' } } } } } };
-/** Resolves to one { closed } or { rate, why } for each item. */
-export async function quickLook(items, signal) {
-  const posts = await Promise.all(items.map((i) => jd(i.url)));
-  const open = items.map((item, n) => ({ item, n, ...posts[n] })).filter((x) => !x.closed);
+/** Resolves to one { closed }, { refused } or { rate, why } for each item. */
+export async function quickLook(items, signal, again = false) {
+  const posts = await readAll(items, signal, again);
+  const open = items.map((item, n) => ({ item, n, ...posts[n] })).filter((x) => !x.closed && !x.refused);
   const said = !open.length ? { jobs: [] } : await ask({ signal, schema: LOOK, prompt: `Sort job postings for one person. For each, say whether it deserves a full rating (which takes about ten minutes). Say no only when the posting clearly rules it out: the main language or stack is one the person doesn't use, it needs a spoken language they don't have, it is only open to people who already live or may work in a place they can't, the title is above their level, or it isn't software work. When it is unclear, or the posting text is missing, say yes. Follow the person's own rules below.
 
 ${DATA_NOTE}
@@ -92,24 +142,25 @@ ${DATA_NOTE}
 <profile>\n${read(join(ROOT, 'config', 'profile.yml')) || ''}\n</profile>
 <cv>\n${read(join(ROOT, 'cv.md')) || ''}\n</cv>
 
-${open.map(({ item, n, text }) => `<posting n="${n}">\n${item.company} | ${item.title} | ${item.location}\n${text || '(the text could not be read)'}\n</posting>`).join('\n')}` });
+${open.map(({ item, n, text }) => `<posting n="${n}">\n${item.company} | ${item.title} | ${item.location}\n${text?.slice(0, 3500) || '(the text could not be read)'}\n</posting>`).join('\n')}` });
   return items.map((_, n) => {
-    if (posts[n].closed) return { closed: true };
+    if (posts[n].closed || posts[n].refused) return posts[n];
     // One it left out gets its full rating: a missed job would never show
     return said.jobs.find((x) => x.n === n) || { rate: true, why: '' };
   });
 }
 
 // ── The run ──
-export const real = { scan: scanBoards, look: quickLook, rate: async (j, url) => { await startEngine(); return rateJob(j, url, await pickCli()); }, docs: writeDocs, send: sendApplication, outcome: writeOutcome, status: setStatus, state };
+export const real = { scan: scanBoards, look: quickLook, rate: async (j, { url, company }) => { await startEngine(); return rateJob(j, url, await pickCli(), { company, text: texts.get(url) || (await readPosting(url, j.abort.signal)).text || '' }); }, docs: writeDocs, send: sendApplication, outcome: writeOutcome, status: setStatus, state };
 // The demo keeps the rules and swaps every step that reaches outside for a pretend one
 const steps = DEMO ? (await import('./demo-run.mjs')).demo : real;
-const BATCH = 12;
+const BATCH = 12, SIDE = 2; // companies rated side by side
 
 /** The whole run. `do_` holds the steps that reach the outside, so the rules can be tested without them. */
 export async function run(j, codes, passed, do_ = real, keep = () => save(j, passed)) {
   const r = j.run, { signal } = j.abort;
-  const stopped = () => { if (signal.aborted) throw new Error('Stopped.'); };
+  let broken = null; // what ended the run in one of the companies side by side: the others stop too
+  const stopped = () => { if (signal.aborted) throw new Error('Stopped.'); if (broken) throw broken; };
   const set = (i, s, why = '') => { i.state = s; i.why = why; i.at = Date.now(); keep(); };
   const later = (i, why) => { passed[i.url] = { why, at: Date.now() }; };
   const blocked = blacklist(read(join(ROOT, 'data', 'blacklist.md')));
@@ -131,33 +182,56 @@ export async function run(j, codes, passed, do_ = real, keep = () => save(j, pas
   // 2. The quick look
   r.stage = 'look'; step(j, 'Reading the postings'); keep();
   const applied = taken();
-  const found = r.items.filter((i) => i.state === 'found');
+  // A stopped run from before postings were read one by one gets its quick look again
+  const found = r.items.filter((i) => i.state === 'found' || (i.state === 'to-rate' && !i.looked));
+  for (const i of found) i.state = 'found';
   for (const i of found) {
     if (blocked(i)) set(i, 'passed', 'on your do-not-apply list');
     else if (applied.has(companyKey(i.company))) set(i, 'passed', 'you already applied to this company, or its form waits on you');
   }
   const look = found.filter((i) => i.state === 'found');
+  const seen = (i, said) => {
+    i.looked = true; i.refused = Boolean(said.refused);
+    const why = said.closed ? 'no longer open' : said.why || '';
+    if (said.closed || (!said.refused && !said.rate)) { set(i, 'passed', why); later(i, why); } else set(i, 'to-rate', why);
+  };
   for (let n = 0; n < look.length; n += BATCH) {
     stopped();
     const part = look.slice(n, n + BATCH);
     step(j, `Reading the postings (${Math.min(n + BATCH, look.length)} of ${look.length})`);
     const said = await do_.look(part, signal);
-    part.forEach((i, k) => {
-      const why = said[k].closed ? 'no longer open' : said[k].why;
-      if (said[k].closed || !said[k].rate) { set(i, 'passed', why); later(i, why); } else set(i, 'to-rate', why);
-    });
+    part.forEach((i, k) => seen(i, said[k]));
   }
 
   // 3. Rate, then apply, a company at a time: it gets one application, for its best-rated job
   r.stage = 'rate'; keep();
   const companies = new Map();
   for (const i of r.items) if (OPEN.has(i.state)) companies.set(companyKey(i.company) || i.url, [...(companies.get(companyKey(i.company) || i.url) || []), i]);
-  for (const group of companies.values()) {
-    for (const i of group.filter((x) => x.state === 'to-rate')) {
+  // Second tries at refused postings, and applications, go one at a time
+  const queue = () => { let tail = Promise.resolve(); return (work) => { const mine = tail.then(work); tail = mine.catch(() => {}); return mine; }; };
+  const reading = queue(), applying = queue();
+  const REFUSES = 'The site refuses to be read by a program. Open it yourself.';
+  const again = (i) => reading(async () => {
+    if (i.state !== 'to-rate') return; // its site said no again while this one waited
+    stopped();
+    step(j, `Reading the posting of ${i.company}`);
+    try { seen(i, (await do_.look([i], signal, true))[0]); } catch (e) {
+      if (signal.aborted || e instanceof UsageLimit) throw e;
+      return set(i, 'failed', e.message); // one posting's trouble doesn't end the run
+    }
+    // A site that still says no after a rest won't say yes to its other postings
+    if (i.refused) for (const x of r.items) if (x.refused && x.state === 'to-rate' && new URL(x.url).host === new URL(i.url).host) set(x, 'failed', REFUSES);
+  });
+  const doCompany = async (group) => {
+    for (const i of group) {
+      // A great match is applied to at once; the company's other jobs then need no rating
+      if (group.some((x) => x.state === 'to-apply' && x.score >= GREAT)) await applying(() => applyTo(group));
+      if (i.state !== 'to-rate') continue;
       stopped();
+      if (i.refused) { await again(i); if (i.state !== 'to-rate') continue; stopped(); }
       set(i, 'rating'); step(j, `Rating ${i.company}`);
       try {
-        i.report = await do_.rate(j, i.url);
+        i.report = await do_.rate(Object.create(j), i); // its own last words, the run's steps
         const row = rowOf(i);
         if (!row) { set(i, 'failed', 'The posting could not be read, so it has no rating.'); continue; }
         Object.assign(i, { num: row.num, score: parseFloat(row.score) || null, company: row.company || i.company, title: row.role || i.title });
@@ -168,9 +242,12 @@ export async function run(j, codes, passed, do_ = real, keep = () => save(j, pas
         set(i, 'failed', e.message);
       }
     }
+    if (group.some((x) => x.state === 'to-apply')) await applying(() => applyTo(group));
+  };
+  const applyTo = async (group) => {
     for (const i of group.filter((x) => x.state === 'to-apply').sort((a, b) => b.score - a.score)) {
       stopped();
-      // Look again right before sending: you may have applied yourself meanwhile
+      // Look again right before sending: your daily search or you may have applied meanwhile
       const no = whyNot(rowOf(i), taken(), blocked);
       if (no) { set(i, 'rated', no); continue; }
       let sending = false;
@@ -186,6 +263,13 @@ export async function run(j, codes, passed, do_ = real, keep = () => save(j, pas
         const sent = await do_.send(i, signal, (t) => t && step(j, `${t}: ${i.company}`));
         i.formUrl = sent.formUrl; i.questions = sent.questions;
         i.confirmation = sent.confirmation;
+        if (sent.state === 'account') { // your rule: no job that takes a new account, and the company's other jobs take the same one
+          for (const x of group.filter((y) => y === i || OPEN.has(y.state))) {
+            set(x, x.num ? 'rated' : 'passed', 'Needs a new account');
+            if (x.num) await do_.status({ num: x.num, status: 'SKIP', note: 'needs a new account to apply', expect: 'Evaluated' });
+          }
+          break;
+        }
         set(i, sent.state, sent.state === 'applied' ? '' : sent.reason);
         if (sent.state === 'applied') {
           const ok = await do_.status({ num: i.num, status: 'Applied', note: 'applied by the dashboard run', expect: 'Evaluated' });
@@ -194,7 +278,7 @@ export async function run(j, codes, passed, do_ = real, keep = () => save(j, pas
         if (sent.state !== 'closed') do_.outcome(i, sent);
       } catch (e) {
         if (i.state === 'applied') throw e; // it was sent: whatever failed after that doesn't change it
-        const limit = e instanceof UsageLimit;
+        const limit = e instanceof UsageLimit || e === broken;
         if (sending && e.mayBeSent) {
           set(i, 'unsure', signal.aborted ? 'You stopped the run while this form was being filled in.' : e.message);
           do_.outcome(i, { state: 'unsure', reason: i.why });
@@ -205,11 +289,22 @@ export async function run(j, codes, passed, do_ = real, keep = () => save(j, pas
       }
       // 'unsure' may have been sent too, so it uses up the company's one application
       if (['applied', 'unsure', 'needs-you'].includes(i.state)) {
-        for (const x of group) if (x.state === 'to-apply') set(x, 'rated', `rated ${x.score}/5; ${i.title} at this company came first`);
+        for (const x of group) {
+          if (x.state === 'to-apply') set(x, 'rated', `rated ${x.score}/5; ${i.title} at this company came first`);
+          if (x.state === 'to-rate') set(x, 'passed', `${i.title} at this company came first`);
+        }
         break;
       }
     }
-  }
+  };
+  // Rated already, then readable, then sites that refused (left alone the longest), then VDAB: mostly
+  // agencies that don't name the employer, which career-ops often won't rate
+  const rank = (g) => (g.some((i) => i.state === 'to-apply') ? 0 : g.every((i) => vdabId(i.url)) ? 3 : g.some((i) => i.refused) ? 2 : 1);
+  const todo = [...companies.values()].sort((a, b) => rank(a) - rank(b));
+  await Promise.all(Array.from({ length: SIDE }, async () => {
+    try { while (todo.length && !broken) await doCompany(todo.shift()); } catch (e) { broken ??= e; }
+  }));
+  if (broken) throw broken;
   r.stage = 'done';
 }
 
@@ -220,12 +315,13 @@ export function runCountries(codes) {
   const { last, passed = {} } = saved();
   for (const [url, p] of Object.entries(passed)) if (Date.now() - p.at > DAYS_30) delete passed[url];
   const j = begin('auto', `Find, rate and apply: ${placeNames(codes)}`, { places: codes });
-  // What a stopped run for these countries left open goes first. What waits on you stays listed,
-  // whichever countries it came from, until your job list says it's settled.
+  // What a stopped run for (some of) these countries left open goes first. What waits on you stays listed,
+  // whichever countries it came from, until your job list says it's settled. The finished
+  // ones stay for the count, and a failed one isn't rated again until a new run.
   const { rows } = state();
   const waits = (i) => WAITING.has(i.state) && rows.some((x) => x.num === i.num && x.status === 'Evaluated');
-  const same = last && String(last.meta?.places) === String(codes);
-  j.run = { stage: 'find', items: unfinished(last?.run?.items || []).filter((i) => waits(i) || (same && (OPEN.has(i.state) || i.state === 'found'))) };
+  const same = last?.meta?.places?.length && last.meta.places.every((c) => codes.includes(c));
+  j.run = { stage: 'find', items: unfinished(last?.run?.items || []).filter((i) => waits(i) || (same && (OPEN.has(i.state) || i.state === 'found' || (last.state !== 'done' && ['passed', 'rated', 'applied', 'closed', 'failed'].includes(i.state))))) };
   run(j, codes, passed, steps).then(() => finish(j, {}), (e) => {
     fail(j, e instanceof UsageLimit || /usage limit/i.test(e.message) ? new Error('Your Claude plan has reached its limit for now. Press the button again later to go on from here.') : e);
   }).finally(() => save(j, passed));
