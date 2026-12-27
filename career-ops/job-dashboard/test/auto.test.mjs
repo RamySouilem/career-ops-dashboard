@@ -10,7 +10,7 @@ mkdirSync(join(root, 'data'));
 process.env.CAREER_OPS_ROOT = root;
 delete process.env.CAREER_OPS_DATA_DIR; delete process.env.CAREER_OPS_TRACKER;
 const PIPE = (jobs) => writeFileSync(join(root, 'data', 'pipeline.md'), `# Pipeline\n\n## Pending\n\n${jobs.map(([url, co, t]) => `- [ ] ${url} | ${co} | ${t} | Oslo, Norway`).join('\n')}\n`);
-const { run, whyNot, appliedTo, blacklist, companyKey, unfinished, vdabText } = await import('../lib/auto.mjs');
+const { run, whyNot, appliedTo, blacklist, companyKey, unfinished, vdabText, sendsAlone, setSendsAlone } = await import('../lib/auto.mjs');
 const { tex, cvTex, letterTex, saysNot, shown } = await import('../lib/apply.mjs');
 const { reportFor } = await import('../lib/engine.mjs');
 const { localToday } = await import('../../lib/local-today.mjs');
@@ -20,7 +20,7 @@ const u = (n) => `https://jobs.example.com/jobs/${n}`;
 /** A run whose outside steps are stand-ins. scores: url → [score, status]. */
 function setup(jobs, scores, over = {}, rows = []) {
   PIPE(jobs);
-  const j = { run: { items: [] }, steps: [], abort: new AbortController() };
+  const j = { run: { items: [], auto: true }, steps: [], abort: new AbortController() };
   const calls = { sent: [], status: [], outcome: [] };
   const byUrl = new Map(jobs.map(([url, company, role]) => [url, { company, role }]));
   const steps = {
@@ -252,7 +252,46 @@ test('a daily search reads 60 new postings at most, and rests the ones that fail
   await t.go();
   assert.equal(t.j.run.items.length, 60);
   assert.equal(Object.values(t.passed).filter((p) => p.failed).length, 60);
-  t.j.run = { items: [], daily: true, goal: 5, send: false };
+  t.j.run = { items: [], auto: true, daily: true, goal: 5, send: false };
   await t.go();
   assert.equal(t.j.run.items.length, 10);
+});
+
+test('asks before each application, and sends only after a yes', async () => {
+  const t = setup([[u(1), 'A', 'Dev'], [u(2), 'A', 'Dev 2'], [u(3), 'B', 'Dev']], { [u(1)]: [3.5], [u(2)]: [3.9], [u(3)]: [3.2] });
+  delete t.j.run.auto; // the default: nothing said means ask
+  await t.go();
+  assert.deepEqual([t.calls.sent, t.calls.status], [[], []]);
+  assert.deepEqual([1, 2, 3].map((n) => t.at(u(n)).state), ['rated', 'ask', 'ask']);
+  assert.equal(t.at(u(2)).folder, 'output/x'); // the CV and letter are there to read first
+  await run(t.j, [], t.passed, t.steps, () => {}, t.at(u(2)));
+  assert.deepEqual(t.calls.sent, [u(2)]);
+  assert.deepEqual([t.at(u(2)).state, t.at(u(3)).state], ['applied', 'ask']);
+});
+
+test('a yes that could not be acted on is asked for again', async () => {
+  const t = setup([[u(1), 'A', 'Dev']], { [u(1)]: [3.5] }, { send: async () => { throw new UsageLimit('limit'); } });
+  t.j.run.auto = false;
+  await t.go();
+  await run(t.j, [], t.passed, t.steps, () => {}, t.at(u(1)));
+  assert.deepEqual([t.at(u(1)).state, t.at(u(1)).ok], ['ask', false]);
+  assert.deepEqual(unfinished([{ state: 'to-apply', ok: true }, { state: 'ask' }]).map((i) => i.state), ['ask', 'ask']);
+});
+
+test('applications waiting for a yes count toward the daily goal', async () => {
+  const t = setup([1, 2, 3, 4].map((n) => [u(n), `Co${n}`, 'Dev']), Object.fromEntries([1, 2, 3, 4].map((n) => [u(n), [3.5]])));
+  Object.assign(t.j.run, { auto: false, daily: true, goal: 2, send: true });
+  await t.go();
+  assert.equal(t.calls.sent.length, 0);
+  assert.equal(t.j.run.items.filter((i) => i.state === 'ask').length, 2);
+  assert.equal(t.j.run.met, true);
+});
+
+test('sending without asking is off unless clearly switched on', () => {
+  const file = join(process.env.CAREER_OPS_ROOT, 'data', 'dashboard-apply.json');
+  assert.equal(sendsAlone(), false);
+  for (const odd of ['{"auto":"yes"}', '{"auto":1}', 'null', '{']) { writeFileSync(file, odd); assert.equal(sendsAlone(), false); }
+  assert.equal(setSendsAlone('true').auto, false);
+  assert.equal(setSendsAlone(true).auto, true);
+  assert.equal(setSendsAlone(false).auto, false);
 });

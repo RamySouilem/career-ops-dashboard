@@ -2,7 +2,7 @@
 // the ones that need you, and a count for the rest that opens into its list.
 // Loaded before app.js, whose helpers it uses once the page has data.
 const NOW = { rating: 'Rating', writing: 'Writing CV', applying: 'Filling form', 'to-apply': 'To apply' };
-const YOU = new Set(['needs-you', 'unsure']);
+const YOU = new Set(['ask', 'needs-you', 'unsure']);
 const runView = { id: null, html: {}, told: '', list: null, all: false }; // list: the count that is open
 
 /** Where a job stands now: once your list says you applied, it no longer waits on you. */
@@ -18,6 +18,11 @@ const runName = (i) => {
 const runLink = (i) => (safeUrl(i.url) ? `<a class="ibtn" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="Posting at ${esc(i.company)}" title="Posting">${icon('external')}</a>` : '');
 
 function runYou(i) {
+  const folder = i.folder ? `<button type="button" class="ibtn" data-folder="${esc(i.folder)}/cv.pdf" data-co="${esc(i.company)}" aria-label="CV and letter for ${esc(i.company)}" title="CV and letter">${icon('folder')}</button>` : '';
+  if (i.state === 'ask') return `<li><div class="rhead">${runName(i)}</div>${runScore(i)}${runLink(i)}
+    <p>${i.why ? esc(i.why) : 'CV and letter ready. Apply?'}</p>
+    <div class="racts"><button type="button" class="hbtn primary" data-answer="yes" data-num="${i.num}" title="Sends your CV and letter to ${esc(i.company)}">Apply</button>
+      <button type="button" class="hbtn" data-answer="no" data-num="${i.num}" title="Leaves it in your list">Don't apply</button>${folder}</div></li>`;
   const unsure = i.state === 'unsure', form = safeUrl(i.formUrl || i.url), asks = i.questions || [];
   const list = `<ul class="rask">${asks.map((q) => `<li>${esc(q)}</li>`).join('')}</ul>`;
   return `<li><div class="rhead">${runName(i)}</div>${runScore(i)}
@@ -25,7 +30,7 @@ function runYou(i) {
     ${!asks.length ? '' : asks.length < 3 ? list : `<details class="rmore"><summary>${asks.length} questions</summary>${list}</details>`}
     <div class="racts">${form ? `<a class="hbtn" href="${esc(form)}" target="_blank" rel="noopener">Open form</a>` : ''}
       ${i.num ? `<button type="button" class="hbtn" data-sent="${i.num}" title="Marks it as applied in your list">${icon('check')}I applied</button>` : ''}
-      ${i.folder ? `<button type="button" class="ibtn" data-folder="${esc(i.folder)}/cv.pdf" data-co="${esc(i.company)}" aria-label="CV and letter for ${esc(i.company)}" title="CV and letter">${icon('folder')}</button>` : ''}</div></li>`;
+      ${folder}</div></li>`;
 }
 const runLine = (i, note, mark = '') => `<li><div class="rhead">${runName(i)}<span class="rnote">${mark}${note}</span></div>${runScore(i)}${runLink(i)}</li>`;
 const minutes = (ms) => { const m = Math.floor(ms / 6e4); return m < 1 ? '<1 min' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
@@ -38,7 +43,9 @@ function runLeft(items, left, since) {
   const min = (ends.at(-1) - ends[0]) / (ends.length - 1) * left / 6e4;
   return min < 55 ? `about ${Math.max(5, Math.round(min / 5) * 5)} min left` : `about ${Math.round(min / 60)} h left`;
 }
-const ENDED = new Set(['rated', 'ready', 'failed', 'applied', 'closed', 'needs-you', 'unsure']);
+const ENDED = new Set(['rated', 'ready', 'failed', 'applied', 'closed', 'ask', 'needs-you', 'unsure']);
+/** The run to show: this task, or the last run while its applications wait for your yes. */
+const runJob = () => (job?.kind === 'auto' ? job : job?.asking);
 
 function renderRun(job) {
   const el = $('run');
@@ -65,7 +72,7 @@ function renderRun(job) {
 
   // One bar in three steps: find the jobs, read the postings, rate and apply
   const doing = at('rating', 'writing', 'applying'), waiting = [...at('to-apply'), ...at('to-rate', 'found')], sent = at('applied'), passed = at('passed'), low = at('rated', 'failed', 'closed');
-  const you = items.filter((i) => YOU.has(runState(i)));
+  const you = items.filter((i) => YOU.has(runState(i))).sort((a, b) => (b.state === 'ask') - (a.state === 'ask'));
   const stage = ['find', 'look', 'rate', 'done'].indexOf(run.stage), fit = items.length - passed.length, left = doing.length + waiting.length;
   const read = items.filter((i) => i.state !== 'found').length;
   const share = (n, of) => (of ? n / of : 1);
@@ -83,7 +90,7 @@ function renderRun(job) {
   // Folded, it still says when a job needs you
   put('.rbrief', you.length ? `<b>${you.length} need${you.length === 1 ? 's' : ''} you</b>` : stage === 2 ? `${fit - left} of ${fit}` : '');
   runFold();
-  put('[data-part="go"]', on || job.state === 'done' ? '' : `<button type="button" class="hbtn primary" data-run="resume">Continue</button>${run.send === false ? '' : '<span>Applies above 3 without asking</span>'}`);
+  put('[data-part="go"]', on || job.state === 'done' ? '' : `<button type="button" class="hbtn primary" data-run="resume">Continue</button>${run.auto === true && run.send !== false ? '<span>Applies above 3 without asking</span>' : ''}`);
 
   // The jobs in hand, with how long each has taken so far
   put('[data-part="now"]', on && doing.length ? `<ul class="rlist">${doing.map((i) => runLine(i, `${NOW[i.state]}${i.at ? ` · ${minutes(Date.now() - i.at)}` : ''}`, spin)).join('')}</ul>` : '');
@@ -109,7 +116,8 @@ function renderRun(job) {
   const tell = `${job.id}:${job.state}:${you.length}`;
   if (runView.told.startsWith(`${job.id}:`) && runView.told !== tell && document.hidden && typeof canNotify !== 'undefined' && canNotify && Notification.permission === 'granted' && localStorage.getItem('notify') !== 'off') {
     const more = you.length > Number(runView.told.split(':')[2]);
-    if (more || !on) new Notification(more ? `${you.at(-1).company} needs you` : job.title, { body: more ? you.at(-1).why || '' : `${run.send === false ? `${at('ready').length} ready for you` : `${sent.length} applied`}, ${you.length} waiting on you`, tag: 'job-run' }).onclick = () => window.focus();
+    const newest = you.reduce((a, b) => (b.at > (a?.at || 0) ? b : a), you[0]);
+    if (more || !on) new Notification(more ? `${newest.company} needs you` : job.title, { body: more ? newest.why || 'Ready to apply. Waiting for your OK.' : `${run.send === false ? `${at('ready').length} ready for you` : `${sent.length} applied`}, ${you.length} waiting on you`, tag: 'job-run' }).onclick = () => window.focus();
   }
   runView.told = tell;
 }
@@ -123,12 +131,17 @@ document.getElementById('run').onclick = async (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.run === 'fold') { setFold('run', !folded.has('run')); return runFold(); }
-  if (b.dataset.run === 'all') { runView.all = true; return renderRun(job); }
-  if (b.dataset.list) { runView.list = runView.list === b.dataset.list ? null : b.dataset.list; return renderRun(job); }
+  if (b.dataset.run === 'all') { runView.all = true; return renderRun(runJob()); }
+  if (b.dataset.list) { runView.list = runView.list === b.dataset.list ? null : b.dataset.list; return renderRun(runJob()); }
   if (b.dataset.run === 'stop') return busy(b, async () => { try { await api('/api/job/stop', {}); } catch (x) { toast(`Could not stop: ${x.message}`); } await pollJob(); });
   if (b.dataset.run === 'resume') return busy(b, () => (runView.daily ? startJob('/api/daily/resume', {}, 'the search') : startJob('/api/auto', { places: runView.places }, 'the run')));
   if (b.dataset.run === 'close') { localStorage.setItem('workSeen', String(runView.id)); $('run').hidden = true; return; }
   if (b.dataset.open) return openPreview(Number(b.dataset.open), 'report');
+  if (b.dataset.answer) return busy(b, async () => {
+    try { job = await api('/api/auto/answer', { num: Number(b.dataset.num), yes: b.dataset.answer === 'yes' }); localStorage.removeItem('workSeen'); renderWork(); }
+    catch (x) { toast(`Not done: ${x.message}`); }
+    await pollJob();
+  });
   if (b.dataset.folder) return busy(b, () => reveal(b.dataset.folder, b.dataset.co));
   if (b.dataset.sent) return busy(b, async () => { await postStatus({ num: Number(b.dataset.sent), status: 'Applied', note: 'applied by hand' }, 'Marked as applied'); await pollJob(); });
 };

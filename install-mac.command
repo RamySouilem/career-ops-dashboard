@@ -9,7 +9,8 @@ ask() { printf '%s (y/n) ' "$1"; read -r a; case "$a" in y|Y|yes|Yes) return 0 ;
 quit() { printf '\n%s\n' "$1"; printf 'Press Return to close. '; read -r _; exit 1; }
 # career-ops needs Node.js 22.19 or newer (see "engines" in package.json)
 node_ok() { command -v node >/dev/null 2>&1 && node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>23||(a===23&&b>=4)||(a===22&&b>=19)?0:1)'; }
-step() { "$@" || quit "That step didn't finish. Check your internet connection and run the installer again."; }
+WHY="The lines above say why. If they mention the network, check your internet connection and run the installer again. Otherwise your computer is probably fine: download the newest version and try that one: https://github.com/RamySouilem/career-ops-dashboard"
+step() { "$@" || quit "That step didn't finish. $WHY"; }
 
 echo "career-ops: job dashboard installer"
 echo "Folder: $ROOT"
@@ -33,7 +34,9 @@ say "Step 3 of 5: the browser career-ops uses to make PDFs and read job pages"
 step npx --yes playwright install chromium
 
 say "Step 4 of 5: the AI part (rates jobs and writes CVs)"
-(cd web && npm ci --no-fund --no-audit && npm run build) || quit "Installing the AI part didn't finish. Check your internet connection and run the installer again."
+# npm ci installs the exact versions in package-lock.json, and refuses if that list is out of step
+# with package.json. npm install sorts that out by itself.
+(cd web && { npm ci --no-fund --no-audit || { echo "That did not work. Trying another way..."; npm install --no-fund --no-audit; }; } && npm run build) || quit "Installing the AI part didn't finish. $WHY"
 
 say "Step 5 of 5: an AI tool to do the reading and writing"
 export PATH="$HOME/.local/bin:$PATH"

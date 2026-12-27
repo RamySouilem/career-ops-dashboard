@@ -93,7 +93,8 @@ export function installEngine() {
   });
   (async () => {
     try {
-      await npm(['ci', '--no-audit', '--no-fund']);
+      // npm ci refuses a package-lock.json that is out of step with package.json; npm install sorts that out
+      await npm(['ci', '--no-audit', '--no-fund']).catch(() => npm(['install', '--no-audit', '--no-fund']));
       install.step = 'Building (a minute or two)';
       await npm(['run', 'build']);
       install = { state: 'done', step: 'Installed' };
@@ -105,7 +106,8 @@ export function installEngine() {
 // ── Jobs: one long task at a time, kept here so a page reload doesn't lose it ──
 let job = null;
 const TOOL_WORDS = { WebFetch: 'Reading the job posting', WebSearch: 'Looking up the company', Read: 'Reading your CV and profile', Glob: 'Reading your career-ops files', Grep: 'Reading your career-ops files', Bash: 'Running a career-ops check' };
-export const publicJob = () => job && { id: job.id, kind: job.kind, title: job.title, meta: job.meta, state: job.state, steps: job.steps.slice(-6), startedAt: job.startedAt, endedAt: job.endedAt, error: job.error, result: job.result, run: job.run };
+export const shape = (j) => j && { id: j.id, kind: j.kind, title: j.title, meta: j.meta, state: j.state, steps: j.steps.slice(-6), startedAt: j.startedAt, endedAt: j.endedAt, error: j.error, result: j.result, run: j.run };
+export const publicJob = () => shape(job);
 
 export function begin(kind, title, meta = null) {
   if (job?.state === 'running') { const e = new Error(`Wait for “${job.title}” to finish first.`); e.code = 409; throw e; }
