@@ -10,7 +10,7 @@ It reads the files career-ops already writes, and changes them only when you pre
 |---|---|---|
 | ![Evaluation rendered as score, strengths, gaps and requirement match](docs/screenshots/evaluation.png) | ![Settings panel with what you're looking for and On and Off switches](docs/screenshots/settings.png) | ![A tour hint pointing at a button](docs/screenshots/tour.png) |
 
-![A finished Find, rate and apply run for Germany, with one job that needs you](docs/screenshots/auto-apply.png)
+![A finished Find, rate and apply run for Germany, with two jobs waiting for your OK](docs/screenshots/auto-apply.png)
 
 | Setup (fresh install) | Light theme | Phone |
 |---|---|---|
@@ -67,7 +67,7 @@ A fresh install shows a checklist; each step has a button and ticks itself off, 
 
 ### Find, rate and apply
 
-- **Find, rate and apply** does the whole search for the countries you pick on the map, in one press. It checks your job boards for that place, reads each posting and leaves out clear mismatches, rates the rest, then writes a CV summary and letter and **sends the application** for each job rated above 3, without asking first. A panel over Live activity shows where every job stands, with Stop and Continue. See [How a run applies](#how-a-run-applies).
+- **Find, rate and apply** does the whole search for the countries you pick on the map, in one press. It checks your job boards for that place, reads each posting and leaves out clear mismatches, rates the rest, then writes a CV summary and letter for each job rated above 3 and **asks you before it applies**. Press **Apply** in the panel to send one, or **Don't apply** to leave it in your list. The panel over Live activity shows where every job stands, with Stop and Continue. See [How a run applies](#how-a-run-applies).
 - **Find new jobs** checks every job board, search and company that is switched on (career-ops' `scan.mjs`, no AI tokens). The jobs it finds wait in a list you can search; press **Rate** on the ones worth a closer look.
 - **Rate a job** takes a job link or a pasted description. The AI reads the posting and your CV, scores the fit, writes an evaluation, and adds the job to your list.
 - **Make my CV for this job**, in a rated job's panel, writes a CV tailored to that posting and saves the PDF next to the evaluation.
@@ -81,7 +81,7 @@ The dashboard can search by itself once a day. It is off until you turn it on, i
 - **Time:** when it starts. The computer must be on, with the dashboard running. A search missed that way starts when you next open the dashboard on the same day. If another task is running, it waits for it.
 - **What it does:** the same run as **Find, rate and apply**, over your whole search instead of picked countries. It reads up to 60 new postings a day, the newest first.
 - **Daily goal:** it stops once it has found this many jobs rated above 3. They wait in your list for you to apply.
-- **Send applications for me:** off by default. Turned on, it also **sends the application** for each job rated above 3 without asking first, and the goal is the number of applications sent that day, counting the ones you sent yourself. It needs the files listed under [How a run applies](#how-a-run-applies).
+- **Prepare applications for me:** off by default. Turned on, it also writes the CV and letter for each job rated above 3 and asks you before it applies. The goal is then the number of applications sent that day or waiting for your OK, counting the ones you sent yourself. It needs the files listed under [How a run applies](#how-a-run-applies).
 
 If it stops, for example at your Claude plan's limit, press **Continue** in its panel. Otherwise it starts again the next day. A job it couldn't read or rate is left alone for a week.
 
@@ -169,7 +169,7 @@ node paste-reply.mjs --file email.txt
 | Find new jobs | `data/pipeline.md`, `data/scan-history.tsv` | career-ops' `scan.mjs` |
 | Rate a job, Make my CV | a report, a tracker row, a PDF | career-ops' web app (`web/`), the same runs its own pages start |
 | Find, rate and apply | everything the two rows above change; `output/applications-<date>/<job>/` and `WAITING-ON-<YOUR NAME>.md`; the job's status; `data/dashboard-run.json` | your CV and letter from `resume.tex` and `cover-letter.tex`; `set-status.mjs` |
-| Save (daily search) | `data/dashboard-daily.json`; from then on, once a day, what a Find, rate and apply run changes, without the application files and form unless you turned on sending | the dashboard starts the run itself |
+| Save (daily search) | `data/dashboard-daily.json`; from then on, once a day, what a Find, rate and apply run changes, without the application files unless you turned on preparing them | the dashboard starts the run itself |
 | Make my CV (while it runs) | a short note in `modes/_profile.md`, removed when the run ends | see [Make my CV and the fact check](#make-my-cv-and-the-fact-check) |
 | Save as my CV | `cv.md` (with a backup) | career-ops' web app |
 
@@ -186,7 +186,8 @@ If none of that works, the job card says which lines the check could not match, 
 ## How a run applies
 
 - **Reading:** postings of one site are read one after another, with a pause in between. A site that refuses is left alone, tried once more later, and its jobs are then marked for you to open yourself.
-- **Which jobs:** rated above 3, not marked to skip by the evaluation, not on your do-not-apply list, and at a company you haven't applied to. A company gets one application, for its best-rated job; one rated 4 or more is applied to at once, without rating the company's others. Two companies are rated at a time, and applications go out one at a time. The tracker is checked again right before each form.
+- **Your OK:** once the CV and letter are written, the job waits under **Needs you**. The run goes on with the others, and you can answer while it works, or later. **Apply** opens the form and sends it.
+- **Which jobs:** rated above 3, not marked to skip by the evaluation, not on your do-not-apply list, and at a company you haven't applied to. A company gets one application, for its best-rated job; one rated 4 or more is taken at once, without rating the company's others. Two companies are rated at a time, and applications go out one at a time. The tracker is checked again right before each form.
 - **CV and letter:** the AI writes only the CV's summary and the letter's paragraphs, from `cv.md` and `data/application-answers.md`. The rest is your own `resume.tex` (or `resume-fde.tex`). career-ops' fact check reads both first; naming something you haven't done is allowed in the letter.
 - **The form:** Claude Code fills it in with a browser window of its own, outside the visible screen, and has no other tools: no files, commands or other connections. It answers from your saved answers.
 - **Needs you:** it stops, and lists the job with a link and the finished files, at a CAPTCHA, an emailed code, or a required question your saved answers don't cover.
@@ -247,7 +248,7 @@ The logo, palette and font licence are in `docs/brand/`, made with [brand-identi
 - It answers only requests addressed to `localhost` or `127.0.0.1`, so other websites can't read your job data, even through DNS rebinding.
 - Every change, and every button that starts a task, is a JSON POST that only works from the dashboard's own page. The demo allows only its pretend run and status changes, on its temporary copy.
 - The AI part listens on 127.0.0.1 only, and is started by the dashboard with your data folder.
-- **Find, rate and apply**, and the daily search when it sends for you, give your contact details, CV and saved answers to the AI that fills in the form. That AI reads web pages, so it can't open files or run commands, and can attach only the two PDFs made for that job.
+- **Find, rate and apply**, and the daily search when it prepares applications, give your contact details, CV and saved answers to the AI that fills in the form. That AI reads web pages, so it can't open files or run commands, and can attach only the two PDFs made for that job.
 - Files are served only from `output/`, `reports/` and `jds/`. HTML files are shown sandboxed, with scripts off.
 - Job postings are data: the dashboard never follows text inside them, and the AI runs use career-ops' own posting guard.
 - Links from emails and reports open only if they are `http(s)`; Gmail links only if they point at `mail.google.com`.

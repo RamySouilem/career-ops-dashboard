@@ -433,7 +433,19 @@ function settingsRules(s) {
     + (s.custom ? `<details class="sec"><summary><h2>House rules (modes/_custom.md)</h2></summary><div class="md">${md(s.custom)}</div></details>` : '');
 }
 const settingsDaily = () => tip('Checks your job boards at the time you pick, leaves out clear mismatches and rates the newest jobs, up to 60 a day.', 'It uses what you set under Job search. Its progress shows in a panel above Live activity.')
-    + `<div id="dailyBox">${skeleton(4)}</div>`;
+    + `<div id="dailyBox">${skeleton(4)}</div>
+    <details class="sec"><summary><h2>Advanced</h2></summary><div class="form">
+      <label class="radio"><input type="checkbox" id="sendsAlone"${data?.sendsAlone ? ' checked' : ''} aria-describedby="aloneHelp"> Send applications without asking me</label>
+      <p class="help" id="aloneHelp">Sends a real application for every job rated above 3, with no check by you first. Counts for <b>Find, rate and apply</b>, and for the daily search if it prepares applications.</p></div></details>`;
+async function saveAlone(box) {
+  box.disabled = true;
+  try {
+    const { auto } = await api('/api/auto/choice', { auto: box.checked });
+    data.sendsAlone = box.checked = auto;
+    toast(auto ? 'Applications now go out without asking you' : 'You are asked before each application');
+    render(); showDaily($('dailyBox'), 'sd');
+  } catch (e) { box.checked = !box.checked; toast(`Not saved: ${e.message}`); } finally { box.disabled = false; }
+}
 let settingsData = null;
 async function showSettings() {
   const tab = preview.tab;
@@ -450,7 +462,7 @@ async function showSettings() {
     const s = settingsData;
     body.innerHTML = `<div class="doc md">${{ search: settingsSearch, profile: settingsProfile, skills: settingsSkills, rules: settingsRules, daily: settingsDaily, email: settingsEmail }[tab](s)}</div>`;
     body.querySelectorAll('.sw').forEach((b) => b.onclick = () => flipSource(b));
-    if ($('dailyBox')) showDaily($('dailyBox'), 'sd');
+    if ($('dailyBox')) { showDaily($('dailyBox'), 'sd'); $('sendsAlone').onchange = (e) => saveAlone(e.target); }
     if ($('searchBox')) api('/api/search').then((x) => { $('searchBox').innerHTML = searchForm(x, 'ss'); bindSearchForm($('searchBox'), 'ss'); })
       .catch((e) => { $('searchBox').innerHTML = `<p class="empty">Could not read your search: ${esc(e.message)}</p>`; });
     body.querySelectorAll('[data-newcv]').forEach((b) => b.onclick = () => openWizard(1));
@@ -995,7 +1007,7 @@ async function startJob(path, body, what) {
 const took = (j) => { const s = Math.max(0, Math.round(((j.endedAt || Date.now()) - j.startedAt) / 1000)); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`; };
 function renderWork() {
   const el = $('work');
-  renderRun(job); // "Find, rate and apply" has a panel of its own
+  renderRun(runJob()); // "Find, rate and apply" has a panel of its own
   if (!job || job.kind === 'auto' || (job.state !== 'running' && localStorage.getItem('workSeen') === String(job.id))) { el.hidden = true; return; }
   el.hidden = false;
   el.className = `work ${job.state === 'stopped' ? 'error' : job.state}`;

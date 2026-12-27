@@ -20,7 +20,7 @@ function Test-Node {
 }
 function Invoke-Step($what, [scriptblock]$run) {
   & $run
-  if ($LASTEXITCODE -ne 0) { Stop-Install "$what didn't finish. Check your internet connection and run the installer again." }
+  if ($LASTEXITCODE -ne 0) { Stop-Install "$what didn't finish. The lines above say why. If they mention the network, check your internet connection and run the installer again. Otherwise your computer is probably fine: download the newest version and try that one: https://github.com/RamySouilem/career-ops-dashboard" }
 }
 $hasWinget = [bool](Get-Command winget -ErrorAction SilentlyContinue)
 
@@ -51,7 +51,15 @@ Invoke-Step 'Installing the browser' { & npx --yes playwright install chromium }
 Say 'Step 4 of 5: the AI part (rates jobs and writes CVs)'
 Push-Location (Join-Path $root 'web')
 try {
-  Invoke-Step 'Installing the AI part' { & npm ci --no-fund --no-audit }
+  # npm ci installs the exact versions in package-lock.json, and refuses if that list is out of step
+  # with package.json. npm install sorts that out by itself.
+  Invoke-Step 'Installing the AI part' {
+    & npm ci --no-fund --no-audit
+    if ($LASTEXITCODE -ne 0) {
+      Write-Host 'That did not work. Trying another way...'
+      & npm install --no-fund --no-audit
+    }
+  }
   Invoke-Step 'Building the AI part' { & npm run build }
 } finally { Pop-Location }
 

@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { localToday } from '../../lib/local-today.mjs';
 import { DEMO, ROOT, read } from './context.mjs';
 import { missingForApplying } from './apply.mjs';
-import { runDaily } from './auto.mjs';
+import { runDaily, sendsAlone } from './auto.mjs';
 import { publicJob } from './engine.mjs';
 
 const FILE = join(ROOT, 'data', 'dashboard-daily.json');
@@ -34,7 +34,7 @@ export function nextRun(d, now) {
 /** For the page: your choice, the next start, and what is missing before it can send applications. */
 export function dailyState(now = new Date()) {
   const { on, time, goal, send, problem } = saved();
-  return { on, time, goal, send, problem, next: nextRun(saved(), now), missing: DEMO ? null : missingForApplying(), maxGoal: MAX_GOAL };
+  return { on, time, goal, send, problem, next: nextRun(saved(), now), missing: DEMO ? null : missingForApplying(), maxGoal: MAX_GOAL, alone: sendsAlone() };
 }
 
 const bad = (message) => Object.assign(new Error(message), { code: 409 });

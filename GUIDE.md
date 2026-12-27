@@ -10,8 +10,8 @@ The long version of the [front page](README.md).
 
 | | |
 |---|---|
-| **Find, rate and apply** | Pick countries on the map and press one button. It finds jobs there, rates them and applies to every one above 3. **It doesn't ask first.** Forms it can't finish are left for you. Needs [extra setup](#before-you-let-it-apply). |
-| **Search every day** | Finds and rates new jobs at a time you set, until it reaches your daily goal. It's off until you turn it on, and sending applications is a second switch, also off. |
+| **Find, rate and apply** | Pick countries on the map and press one button. It finds jobs there, rates them, and writes a CV and letter for every one above 3. Then it asks you before it applies to each one. Forms it can't finish are left for you. Needs [extra setup](#before-you-let-it-apply). |
+| **Search every day** | Finds and rates new jobs at a time you set, until it reaches your daily goal. It's off until you turn it on. Preparing applications for your OK is a second switch, also off. |
 | **See where the jobs are** | A map of your jobs by country, and by region in 16 countries. Click a place to see only the jobs there. |
 | **Find new jobs** | Checks the job boards, searches and companies you switched on and lists what's new since last time. This part doesn't use the AI, so it costs nothing. |
 | **Rate a job** | Paste a job link or description. The AI compares it with your CV, scores it from 1 to 5, and shows what fits and what's missing. |
@@ -21,7 +21,7 @@ The long version of the [front page](README.md).
 | **Get a referral** | Top-rated jobs get a button that searches LinkedIn for people you know at that company. |
 | **Keep it tidy** | Filter by rating or date. Rejected and skipped jobs are hidden until you ask for them. You can archive applications that never got an answer. |
 
-![A finished run for Germany: 2 jobs applied to, 1 not applied to, 3 skipped, and one that needs you because of a CAPTCHA](career-ops/job-dashboard/docs/screenshots/auto-apply.png)
+![A finished run for Germany: 1 job applied to after a yes, and 2 with the CV and letter ready, each with an Apply and a Don't apply button](career-ops/job-dashboard/docs/screenshots/auto-apply.png)
 
 | Evaluation | Settings | Phone |
 |---|---|---|
@@ -83,13 +83,14 @@ After that there's a short tour. Press `?` to see it again.
 3. For a job rated 4 or higher, open it and press **Make my CV for this job**.
 4. Apply on the company's site yourself, then set the job to **Applied**.
 
-If you'd rather it did all of that, open the map, pick a country and press **Find, rate and apply**. For a search every day, turn on **Settings → Daily search**. It only runs while your computer is on and the dashboard is running.
+If you'd rather it did most of that, open the map, pick a country and press **Find, rate and apply**. Good matches show up under **Needs you** with their CV and letter ready. Press **Apply** to send one, or **Don't apply** to leave it in your list. For a search every day, turn on **Settings → Daily search**. It only runs while your computer is on and the dashboard is running.
 
 ## Before you let it apply
 
-Two things send applications: the **Find, rate and apply** button, and the daily search if you turn on **Send applications for me**. Nothing else does.
+Two things prepare applications: the **Find, rate and apply** button, and the daily search if you turn on **Prepare applications for me**.
 
-- It doesn't ask first. It applies to every job it rates above 3, once per company, with your CV, contact details and saved answers. Try it in the [demo](#just-looking) first.
+- It asks before each application. The CV and letter are written first, so you can read them before you press **Apply**. Try it in the [demo](#just-looking).
+- When you press **Apply**, it sends a real application with your CV, contact details and saved answers. It picks one job per company, rated above 3.
 - It stops at a CAPTCHA, an emailed code, or a question your saved answers don't cover. Those jobs are listed under **Needs you**, with the form link and the finished files.
 - It never makes an account. If a job needs a new one, it skips the job.
 - It needs files the installer doesn't make: a LaTeX CV and cover letter (`resume.tex`, `cover-letter.tex`), your answers to common questions (`data/application-answers.md`), and LaTeX itself (`pdflatex`). [What they must contain](career-ops/job-dashboard/README.md#how-a-run-applies).
@@ -100,11 +101,13 @@ Two things send applications: the **Find, rate and apply** button, and the daily
 - Your CV, ratings, applications and settings are plain files in the folder you unzipped. You can open, back up or delete them like any other file.
 - Other devices and websites can't open the dashboard.
 - To rate a job or write a CV, the AI sends the posting and your CV to Claude, under your own account. Finding jobs contacts the job boards you switched on.
-- **Find, rate and apply**, and the daily search when it sends for you, also give Claude your contact details and saved answers, and send them with your CV to the companies they apply to.
+- **Find, rate and apply**, and the daily search when it prepares applications, also give Claude your contact details and saved answers, and send them with your CV to the companies they apply to.
 - The dashboard never opens your mailbox. If you link Gmail, a task you schedule in the Claude app reads the replies and saves them to a file, and the dashboard shows that file.
 
 ## When something goes wrong
 
+- **The installer stops at step 4 with "`npm ci` can only install packages when your package.json and package-lock.json are in sync".** That was a mistake in older downloads, not your computer or your internet. [Download the latest version](https://github.com/RamySouilem/career-ops-dashboard/archive/refs/heads/main.zip) and run the installer in the new folder.
+- **The installer stops somewhere else.** Read the lines just above the message. If they mention the network, check your connection. It's safe to run the installer again: it skips what is already done.
 - **"Your AI tool is not signed in."** Open a terminal, type `claude`, and sign in when it asks. Then press the button again.
 - **"Usage limit."** You've used up your Claude plan for now. Try again later.
 - **On a Mac, "permission denied" or nothing happens.** Open Terminal, type `bash ` (with a space), drag `install-mac.command` into the window, and press Return.
@@ -125,7 +128,7 @@ career-ops-dashboard/
     └── package.json       jobs:dashboard, jobs:demo and jobs:test scripts
 ```
 
-Everything in `career-ops/` apart from `job-dashboard/` and those three `package.json` lines is upstream career-ops, unchanged. The dashboard is a dependency-free Node server and a plain HTML, CSS and JavaScript page: see [its README](career-ops/job-dashboard/README.md).
+Everything in `career-ops/` apart from `job-dashboard/`, those three `package.json` lines and a corrected `web/package-lock.json` is upstream career-ops, unchanged. The dashboard is a dependency-free Node server and a plain HTML, CSS and JavaScript page: see [its README](career-ops/job-dashboard/README.md).
 
 ```bash
 cd career-ops
@@ -135,7 +138,7 @@ npm run jobs:dashboard   # your data
 npm run jobs:test
 ```
 
-**Updating career-ops.** Upstream releases are merged into `career-ops/` with `git fetch https://github.com/career-ops-hq/career-ops main` and `git merge -X subtree=career-ops FETCH_HEAD`. career-ops' built-in updater (`node update-system.mjs`) expects to be the top of its own git checkout, so it does not work in a clone of this repository; a ZIP download can't use it either, which is true of career-ops itself. Download the new ZIP and copy your `cv.md`, `config/`, `modes/_profile.md`, `portals.yml`, `data/`, `reports/` and `output/` over.
+**Updating career-ops.** After a merge, run `npm ci` in `career-ops/web`. If it says the lock file is out of sync, run `npm install` there and commit the new `package-lock.json`, or new installs fall back to unpinned versions. Upstream releases are merged into `career-ops/` with `git fetch https://github.com/career-ops-hq/career-ops main` and `git merge -X subtree=career-ops FETCH_HEAD`. career-ops' built-in updater (`node update-system.mjs`) expects to be the top of its own git checkout, so it does not work in a clone of this repository; a ZIP download can't use it either, which is true of career-ops itself. Download the new ZIP and copy your `cv.md`, `config/`, `modes/_profile.md`, `portals.yml`, `data/`, `reports/` and `output/` over.
 
 How it fits together:
 

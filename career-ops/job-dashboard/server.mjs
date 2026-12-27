@@ -28,7 +28,7 @@ import { pipeline, saveSearch, searchSettings, rulesState } from './lib/search.m
 import { REGIONS } from './lib/regions.mjs';
 import { placeWords } from './lib/places.mjs';
 import { aiStatus, installEngine, runAi, runScan, stopJob, publicJob, importCv, saveCv } from './lib/engine.mjs';
-import { runCountries } from './lib/auto.mjs';
+import { answer, jobNow, runCountries, sendsAlone, setSendsAlone } from './lib/auto.mjs';
 import { dailyState, saveDaily, resumeDaily, startDaily } from './lib/daily.mjs';
 
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
@@ -78,7 +78,7 @@ createServer((req, res) => {
     }
     if (url.pathname === '/api/state') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-      return res.end(JSON.stringify(state()));
+      return res.end(JSON.stringify({ ...state(), sendsAlone: sendsAlone() }));
     }
     if (url.pathname === '/api/setup') {
       return setup().then((v) => { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)); });
@@ -138,7 +138,7 @@ createServer((req, res) => {
     // ── Actions: find jobs, rate a job, tailor a CV, import a CV, search settings ──
     const json = (code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body ?? null)); };
     const failed = (e) => json(e.code === 409 ? 409 : 500, { ok: false, message: e.message });
-    if (url.pathname === '/api/job') return json(200, publicJob());
+    if (url.pathname === '/api/job') return json(200, jobNow());
     if (url.pathname === '/api/daily' && req.method === 'GET') return json(200, dailyState());
     if (url.pathname === '/api/ai') return aiStatus().then((v) => json(200, v), failed);
     if (url.pathname === '/api/pipeline') {
@@ -154,18 +154,23 @@ createServer((req, res) => {
         return row ? markFollowup(row, b.action, b.undo === true).then((out) => json(out.ok ? 200 : 409, out), failed) : json(400, { ok: false, message: 'Unknown job' });
       }, () => json(400, { ok: false, message: 'Bad request' }));
     }
-    const ACTIONS = ['/api/ai/install', '/api/job/stop', '/api/find', '/api/auto', '/api/daily', '/api/daily/resume', '/api/rate', '/api/tailor', '/api/search', '/api/cv/import', '/api/cv/save'];
+    const ACTIONS = ['/api/ai/install', '/api/job/stop', '/api/find', '/api/auto', '/api/auto/answer', '/api/auto/choice', '/api/daily', '/api/daily/resume', '/api/rate', '/api/tailor', '/api/search', '/api/cv/import', '/api/cv/save'];
     if (ACTIONS.includes(url.pathname) && req.method === 'POST') {
       // Same-origin JSON only: no other website can start a run or change your files.
       if (!sameOrigin(req)) { res.writeHead(403); return res.end(); }
-      // In the demo only the pretend run works, and stopping it
-      if (DEMO && !['/api/auto', '/api/job/stop'].includes(url.pathname)) return json(403, { ok: false, message: 'this is the demo, so these buttons are off. Run the dashboard without --demo to use them.' });
+      // In the demo only the pretend run works, with answering and stopping it
+      if (DEMO && !['/api/auto', '/api/auto/answer', '/api/job/stop'].includes(url.pathname)) return json(403, { ok: false, message: 'this is the demo, so these buttons are off. Run the dashboard without --demo to use them.' });
       return readJson(req, url.pathname === '/api/cv/import' ? 15e6 : 200e3).then(async (b) => {
         try {
           if (url.pathname === '/api/ai/install') return json(200, installEngine());
           if (url.pathname === '/api/job/stop') return json(200, stopJob());
           if (url.pathname === '/api/find') return json(200, runScan(areas(b?.places)));
           if (url.pathname === '/api/auto') return json(200, runCountries(areas(b?.places)));
+          if (url.pathname === '/api/auto/answer') {
+            if (!Number.isInteger(b?.num) || typeof b.yes !== 'boolean') return json(400, { ok: false, message: 'Unknown job' });
+            return json(200, answer(b.num, b.yes));
+          }
+          if (url.pathname === '/api/auto/choice') return json(200, setSendsAlone(b?.auto === true));
           if (url.pathname === '/api/daily') { resetSetup(); return json(200, saveDaily(b)); }
           if (url.pathname === '/api/daily/resume') return json(200, resumeDaily());
           if (url.pathname === '/api/rate') {

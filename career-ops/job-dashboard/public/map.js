@@ -63,7 +63,7 @@ const jobMap = {
     // Always there, so picking a country moves nothing on the page
     $('mapAuto').disabled = $('mapFind').disabled = !search.length;
     $('mapAuto').title = search.length ? `Find, rate and apply: ${this.said(search)}` : '';
-    $('mapNote').innerHTML = search.length ? '<b>Applies without asking</b> to jobs rated above 3.' : 'Pick a country to search it.';
+    $('mapNote').innerHTML = search.length ? data?.sendsAlone ? '<b>Applies without asking</b> to jobs rated above 3.' : 'Asks you before each application.' : 'Pick a country to search it.';
     $('mapBody').hidden = !this.open;
     $('mapToggle').title = this.open ? 'Hide map' : 'Show map';
     $('mapToggle').setAttribute('aria-expanded', this.open);
