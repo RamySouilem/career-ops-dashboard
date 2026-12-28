@@ -1273,3 +1273,69 @@ load();
 setInterval(load, 5000);
 // The daily search starts by itself: notice it without a reload
 setInterval(() => { if (job?.state !== 'running' && !$('wizDlg').open) pollJob(); }, 30000);
+
+// ── Backdrop: the contour lines of a landscape that slowly changes, drawn behind the cards ──
+// Five small drawings a second, none while the page is out of sight, and a still one if your system asks for less motion.
+(() => {
+  const CELL = 14, HILL = 260; // px: how finely the lines are traced, how wide a hill is
+  const LEVELS = Array.from({ length: 13 }, (_, k) => (k - 6) * 0.09);
+  const canvas = document.createElement('canvas'), c = canvas.getContext('2d');
+  if (!c) return;
+  canvas.id = 'backdrop'; canvas.setAttribute('aria-hidden', 'true');
+  document.body.prepend(canvas);
+  // Every hill corner has a slope that slowly turns; the height between corners blends the four slopes around it
+  const turn = (x, y) => { let n = Math.imul(x + 1, 374761393) ^ Math.imul(y + 1, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296 * Math.PI * 2; };
+  const ease = (t) => t * t * t * (t * (t * 6 - 15) + 10), mix = (a, b, t) => a + (b - a) * t;
+  function landscape(cols, rows, t) {
+    const wide = Math.ceil(cols * CELL / HILL) + 2, high = Math.ceil(rows * CELL / HILL) + 2, land = new Float32Array(cols * rows), slopes = [];
+    for (let j = 0; j < high; j++) for (let i = 0; i < wide; i++) { const a = turn(i, j) + t * 0.05; slopes.push([Math.cos(a), Math.sin(a)]); }
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const px = x * CELL / HILL, py = y * CELL / HILL, i = Math.floor(px), j = Math.floor(py), dx = px - i, dy = py - j;
+      const from = (a, b) => { const s = slopes[(j + b) * wide + i + a]; return s[0] * (dx - a) + s[1] * (dy - b); };
+      const u = ease(dx);
+      land[y * cols + x] = mix(mix(from(0, 0), from(1, 0), u), mix(from(0, 1), from(1, 1), u), ease(dy));
+    }
+    return land;
+  }
+  let width = 0, tall = 0;
+  function draw() {
+    const scale = Math.min(devicePixelRatio || 1, 1.5), t = still.matches ? 0 : performance.now() / 1000;
+    if (width !== innerWidth || tall !== innerHeight || canvas.width !== Math.round(innerWidth * scale)) {
+      width = innerWidth; tall = innerHeight;
+      canvas.width = Math.round(width * scale); canvas.height = Math.round(tall * scale);
+    }
+    const cols = Math.ceil(width / CELL) + 1, rows = Math.ceil(tall / CELL) + 1, land = landscape(cols, rows, t);
+    c.setTransform(scale, 0, 0, scale, 0, 0);
+    c.clearRect(0, 0, width, tall);
+    c.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--slate');
+    LEVELS.forEach((level, n) => {
+      c.beginPath();
+      for (let y = 0; y < rows - 1; y++) for (let x = 0; x < cols - 1; x++) {
+        const at = y * cols + x, corners = [land[at], land[at + 1], land[at + cols + 1], land[at + cols]];
+        // Where the line crosses each side of this square: top, right, bottom, left
+        const cross = [];
+        for (let e = 0; e < 4; e++) {
+          const a = corners[e], b = corners[(e + 1) % 4];
+          if (a < level === b < level) continue;
+          const f = (level - a) / (b - a);
+          cross.push(e === 0 ? [x + f, y] : e === 1 ? [x + 1, y + f] : e === 2 ? [x + 1 - f, y + 1] : [x, y + 1 - f]);
+        }
+        for (let e = 0; e < cross.length; e += 2) { c.moveTo(cross[e][0] * CELL, cross[e][1] * CELL); c.lineTo(cross[e + 1][0] * CELL, cross[e + 1][1] * CELL); }
+      }
+      c.lineWidth = n % 4 ? 1 : 1.75; // every fourth line heavier, as on a map
+      c.stroke();
+    });
+  }
+  let timer = null;
+  function go() {
+    clearTimeout(timer);
+    if (document.hidden) return;
+    draw();
+    if (!still.matches) timer = setTimeout(go, 200);
+  }
+  document.addEventListener('visibilitychange', go);
+  still.addEventListener('change', go);
+  addEventListener('resize', go);
+  new MutationObserver(go).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+  go();
+})();

@@ -27,6 +27,9 @@
 * { box-sizing: border-box; }
 html { scrollbar-color: var(--line) transparent; }
 body { margin: 0; font: 14px/1.5 var(--sans); background: var(--bg); color: var(--text); caret-color: var(--accent); }
+/* Contour lines behind everything (the end of app.js draws them): texture, never something to read */
+#backdrop { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; opacity: .17; }
+@media print { #backdrop { display: none; } }
 ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
@@ -80,6 +83,7 @@ h1 .pen { fill: var(--mark); } h1 .ink { fill: var(--text); }
 .hbtn { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--rule); background: transparent; color: var(--text); font: 500 13px/1 var(--sans);
         padding: 8px 12px; border-radius: var(--radius); cursor: pointer; transition: background-color .15s, color .15s; margin-bottom: 1px; }
 .hbtn:hover { background: var(--text); border-color: var(--text); color: var(--bg); }
+header .hbtn { background: var(--bg); }
 .hbtn.primary { background: var(--mark); border-color: var(--mark); color: var(--on-mark); font-weight: 700; }
 .hbtn.primary:hover { background: color-mix(in srgb, var(--mark) 82%, white); border-color: transparent; }
 .hacts { display: flex; gap: 8px; flex-wrap: wrap; }

@@ -234,6 +234,7 @@ The dashboard's own name is **Shortlist**: a page of job listings in ink, and on
 - **One typeface**, [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) (SIL Open Font License), served from `public/` so nothing loads from the internet.
 - New screens use the colour variables at the top of `app.css`, never colours of their own.
 - **Every block is a raised card**, on `--panel` with the soft `--lift` shadow.
+- **Behind the cards, faint contour lines** that slowly change, drawn by the end of `app.js` with no library. They stand still if your system asks for less motion and stop while the page is hidden. The look is inspired by Topography on [React Bits](https://reactbits.dev); the code is our own, because that licence does not allow republishing its components.
 - **Few words.** An icon replaces a label only where it is clear on its own, and always has a tooltip and a screen-reader name. Details go in the tooltip.
 - **Show the few that matter, the rest on request.** Side lists start with six, a run's counts open their lists, a job's extra tools appear when you point at it, and a status starts with its usual next steps.
 - **Every press answers at once** (`busy()`): the button spins until its work is done. What loads shows its shape (`skeleton()`), and a job's evaluation is fetched when you point at it.
