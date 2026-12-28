@@ -1275,65 +1275,78 @@ setInterval(load, 5000);
 setInterval(() => { if (job?.state !== 'running' && !$('wizDlg').open) pollJob(); }, 30000);
 
 // ── Backdrop: the contour lines of a landscape that slowly changes, drawn behind the cards ──
-// Five small drawings a second, none while the page is out of sight, and a still one if your system asks for less motion.
+// The graphics card draws it, 30 times a second, so it costs the page almost nothing. It pauses while the page is out of sight
+// and stands still if your system asks for less motion. Without WebGL the page is simply plain.
 (() => {
-  const CELL = 14, HILL = 260; // px: how finely the lines are traced, how wide a hill is
-  const LEVELS = Array.from({ length: 13 }, (_, k) => (k - 6) * 0.09);
-  const canvas = document.createElement('canvas'), c = canvas.getContext('2d');
-  if (!c) return;
+  const canvas = document.createElement('canvas');
+  const gl = canvas.getContext('webgl', { antialias: false, depth: false, powerPreference: 'low-power' });
+  if (!gl) return;
   canvas.id = 'backdrop'; canvas.setAttribute('aria-hidden', 'true');
-  document.body.prepend(canvas);
+  const vertex = 'attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }';
   // Every hill corner has a slope that slowly turns; the height between corners blends the four slopes around it
-  const turn = (x, y) => { let n = Math.imul(x + 1, 374761393) ^ Math.imul(y + 1, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296 * Math.PI * 2; };
-  const ease = (t) => t * t * t * (t * (t * 6 - 15) + 10), mix = (a, b, t) => a + (b - a) * t;
-  function landscape(cols, rows, t) {
-    const wide = Math.ceil(cols * CELL / HILL) + 2, high = Math.ceil(rows * CELL / HILL) + 2, land = new Float32Array(cols * rows), slopes = [];
-    for (let j = 0; j < high; j++) for (let i = 0; i < wide; i++) { const a = turn(i, j) + t * 0.05; slopes.push([Math.cos(a), Math.sin(a)]); }
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
-      const px = x * CELL / HILL, py = y * CELL / HILL, i = Math.floor(px), j = Math.floor(py), dx = px - i, dy = py - j;
-      const from = (a, b) => { const s = slopes[(j + b) * wide + i + a]; return s[0] * (dx - a) + s[1] * (dy - b); };
-      const u = ease(dx);
-      land[y * cols + x] = mix(mix(from(0, 0), from(1, 0), u), mix(from(0, 1), from(1, 1), u), ease(dy));
+  const fragment = `#extension GL_OES_standard_derivatives : enable
+    precision highp float;
+    uniform float time, scale, tall; uniform vec3 ink;
+    vec2 slope(vec2 c) {
+      vec3 h = fract(vec3(c.xyx) * .1031); h += dot(h, h.yzx + 33.33);
+      float a = fract((h.x + h.y) * h.z) * 6.2832 + time * .05;
+      return vec2(cos(a), sin(a));
     }
-    return land;
-  }
-  let width = 0, tall = 0;
-  function draw() {
-    const scale = Math.min(devicePixelRatio || 1, 1.5), t = still.matches ? 0 : performance.now() / 1000;
-    if (width !== innerWidth || tall !== innerHeight || canvas.width !== Math.round(innerWidth * scale)) {
-      width = innerWidth; tall = innerHeight;
-      canvas.width = Math.round(width * scale); canvas.height = Math.round(tall * scale);
+    void main() {
+      vec2 at = vec2(gl_FragCoord.x, tall - gl_FragCoord.y) / scale / 260., c = floor(at), d = at - c;
+      vec2 u = d * d * d * (d * (d * 6. - 15.) + 10.);
+      float height = mix(
+        mix(dot(slope(c), d), dot(slope(c + vec2(1, 0)), d - vec2(1, 0)), u.x),
+        mix(dot(slope(c + vec2(0, 1)), d - vec2(0, 1)), dot(slope(c + 1.), d - 1.), u.x), u.y);
+      float level = height / .09, line = floor(level + .5);
+      float away = abs(level - line) / max(length(vec2(dFdx(level), dFdy(level))), .0001) / scale; // distance to the nearest line, px
+      float half_ = mod(line, 4.) < .5 ? .8 : .45; // every fourth line heavier, as on a map
+      float alpha = 1. - smoothstep(half_ - .5 / scale, half_ + .5 / scale, away);
+      gl_FragColor = vec4(ink * alpha, alpha);
+    }`;
+  let where;
+  function setUp() {
+    if (!gl.getExtension('OES_standard_derivatives')) return false;
+    const program = gl.createProgram();
+    for (const [type, code] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, code); gl.compileShader(shader); gl.attachShader(program, shader);
     }
-    const cols = Math.ceil(width / CELL) + 1, rows = Math.ceil(tall / CELL) + 1, land = landscape(cols, rows, t);
-    c.setTransform(scale, 0, 0, scale, 0, 0);
-    c.clearRect(0, 0, width, tall);
-    c.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--slate');
-    LEVELS.forEach((level, n) => {
-      c.beginPath();
-      for (let y = 0; y < rows - 1; y++) for (let x = 0; x < cols - 1; x++) {
-        const at = y * cols + x, corners = [land[at], land[at + 1], land[at + cols + 1], land[at + cols]];
-        // Where the line crosses each side of this square: top, right, bottom, left
-        const cross = [];
-        for (let e = 0; e < 4; e++) {
-          const a = corners[e], b = corners[(e + 1) % 4];
-          if (a < level === b < level) continue;
-          const f = (level - a) / (b - a);
-          cross.push(e === 0 ? [x + f, y] : e === 1 ? [x + 1, y + f] : e === 2 ? [x + 1 - f, y + 1] : [x, y + 1 - f]);
-        }
-        for (let e = 0; e < cross.length; e += 2) { c.moveTo(cross[e][0] * CELL, cross[e][1] * CELL); c.lineTo(cross[e + 1][0] * CELL, cross[e + 1][1] * CELL); }
-      }
-      c.lineWidth = n % 4 ? 1 : 1.75; // every fourth line heavier, as on a map
-      c.stroke();
-    });
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const p = gl.getAttribLocation(program, 'p');
+    gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
+    where = Object.fromEntries(['time', 'scale', 'tall', 'ink'].map((n) => [n, gl.getUniformLocation(program, n)]));
+    return true;
   }
-  let timer = null;
+  if (!setUp()) return;
+  document.body.prepend(canvas);
+  function fit() {
+    const scale = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.round(innerWidth * scale); canvas.height = Math.round(innerHeight * scale);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform1f(where.scale, scale); gl.uniform1f(where.tall, canvas.height);
+    const slate = getComputedStyle(document.documentElement).getPropertyValue('--slate').trim();
+    gl.uniform3fv(where.ink, [1, 3, 5].map((i) => parseInt(slate.slice(i, i + 2), 16) / 255));
+  }
+  let frame = 0, last = -Infinity;
+  function draw(now) {
+    frame = still.matches ? 0 : requestAnimationFrame(draw);
+    if (frame && now - last < 30) return; // about 30 a second is smooth at this pace
+    last = now;
+    gl.uniform1f(where.time, still.matches ? 0 : now / 1000);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
   function go() {
-    clearTimeout(timer);
-    if (document.hidden) return;
-    draw();
-    if (!still.matches) timer = setTimeout(go, 200);
+    if (gl.isContextLost()) return;
+    cancelAnimationFrame(frame); last = -Infinity;
+    fit(); frame = requestAnimationFrame(draw);
   }
-  document.addEventListener('visibilitychange', go);
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelAnimationFrame(frame); });
+  canvas.addEventListener('webglcontextrestored', () => { if (setUp()) go(); });
   still.addEventListener('change', go);
   addEventListener('resize', go);
   new MutationObserver(go).observe(document.documentElement, { attributeFilter: ['data-theme'] });
