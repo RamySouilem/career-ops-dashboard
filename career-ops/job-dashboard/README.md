@@ -22,32 +22,28 @@ It reads the files career-ops already writes, and changes them only when you pre
 
 Not technical? The [guide](../../GUIDE.md#download-and-install) walks through it: download, double-click the installer, then the **Job search** icon on your desktop.
 
-From a terminal, in the career-ops folder:
+From a terminal, in the top folder of the repository:
 
 ```bash
-npm install
-npx playwright install chromium        # for PDFs
-cd web && npm ci && npm run build && cd ..   # the AI part: rating, CVs, reading your CV
-npm run jobs:dashboard
+npm start
 ```
 
-Your browser opens http://localhost:4321. Without the `web` step the dashboard still works, and the first AI button you press offers to install it.
+The first time it installs career-ops' packages, a browser for PDFs and the AI part (`web/`), then opens http://localhost:4321. Later it installs only what changed. If the browser or the AI part fails to install, the dashboard still opens without it.
 
 You also need an AI tool that career-ops supports, signed in once. The buttons use Claude Code when it is installed, otherwise the first one found.
 
 ### Try it first
 
 ```bash
-npm install
-npm run jobs:demo
+npm run demo
 ```
 
 The demo uses made-up sample data on a temporary copy. The map works, and **Find, rate and apply** does a pretend run: it never opens a job board, an AI or a form. Buttons that would need your own data or an AI are switched off.
 
 ### Options
 
-- `--no-open` (`npm run jobs:dashboard -- --no-open`) or `NO_OPEN=1`: don't open the browser.
-- `PORT`: another port (`PORT=4330 npm run jobs:dashboard`, or `$env:PORT=4330` in PowerShell). The AI part uses the next port up, or `ENGINE_PORT`.
+- `--no-open` (`npm start -- --no-open`) or `NO_OPEN=1`: don't open the browser.
+- `PORT`: another port (`PORT=4330 npm start`, or `$env:PORT=4330` in PowerShell). The AI part uses the next port up, or `ENGINE_PORT`.
 - Double-click launchers: `scripts/start-dashboard.cmd` (Windows) and `scripts/start-dashboard.command` (macOS).
 
 It listens on 127.0.0.1 only, and prints the data folder it reads when it starts. It follows the same data root as the rest of career-ops (`CAREER_OPS_ROOT`, `CAREER_OPS_DATA_DIR`, the `.career-ops-data` marker, and `CAREER_OPS_TRACKER`).
@@ -200,6 +196,7 @@ If none of that works, the job card says which lines the check could not match, 
 
 ```
 job-dashboard/
+├── start.mjs           installs what is missing, then starts the server: npm start
 ├── server.mjs          HTTP routes: answers only this machine; every change is same-origin JSON
 ├── lib/
 │   ├── context.mjs     where things are (data folder, checkout, demo mode), shared helpers
@@ -220,7 +217,7 @@ job-dashboard/
 ├── scripts/            double-click launchers and the Windows installer
 ├── docs/               screenshots, the brand and the Gmail check prompt
 ├── demo/               made-up sample data for --demo
-└── test/               npm run jobs:test
+└── test/               npm test, and npm run test:browser for the page itself
 ```
 
 It has no dependencies beyond what career-ops installs, and imports career-ops' own modules (`path-resolver.mjs`, `tracker-parse.mjs`, `followup-cadence.mjs`, `lib/personalization.mjs`) instead of copying them. AI runs go through career-ops' web app, which grants the AI only the tools each kind of run needs; only **Find, rate and apply** and the daily search also start Claude Code themselves, with no tools at all, or with only a browser window for the form.

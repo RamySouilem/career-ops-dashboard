@@ -48,10 +48,8 @@ Click **[Download the latest version](https://github.com/RamySouilem/career-ops-
 The installer shows each step and asks before it installs anything new on your computer:
 
 1. Node.js, which career-ops runs on, if you don't have it.
-2. career-ops' own parts.
-3. A browser engine for making PDFs.
-4. The AI part of career-ops.
-5. Claude Code, and the Claude sign-in window.
+2. The dashboard, a browser engine for making PDFs, and the AI part of career-ops.
+3. Claude Code, and the Claude sign-in window.
 
 At the end it puts a **Job search** icon on your desktop and offers to open the dashboard.
 
@@ -61,7 +59,7 @@ Double-click **Job search** on your desktop. The dashboard opens in your browser
 
 ### Just looking?
 
-You can try it with made-up jobs first. After installing, open a terminal in the `career-ops` folder and run `npm run jobs:demo`. You can press **Find, rate and apply** there too. It only pretends, and sends nothing.
+You can try it with made-up jobs first. With Node.js installed, open a terminal in the folder you unzipped and run `npm run demo`. You can press **Find, rate and apply** there too. It only pretends, and sends nothing.
 
 ## Your first 15 minutes
 
@@ -106,6 +104,9 @@ Two things prepare applications: the **Find, rate and apply** button, and the da
 
 ## When something goes wrong
 
+- **`npm` or `node` is "not recognized" or "not found".** Node.js isn't installed, or the terminal was open while you installed it. Get the LTS version from [nodejs.org](https://nodejs.org), then open a new terminal.
+- **PowerShell says "running scripts is disabled on this system".** Type `npm.cmd start` instead of `npm start`, or use Command Prompt.
+- **"Port 4321 is already in use".** The dashboard is probably running already: open http://localhost:4321.
 - **The installer stops at step 4 with "`npm ci` can only install packages when your package.json and package-lock.json are in sync".** That was a mistake in older downloads, not your computer or your internet. [Download the latest version](https://github.com/RamySouilem/career-ops-dashboard/archive/refs/heads/main.zip) and run the installer in the new folder.
 - **The installer stops somewhere else.** Read the lines just above the message. If they mention the network, check your connection. It's safe to run the installer again: it skips what is already done.
 - **"Your AI tool is not signed in."** Open a terminal, type `claude`, and sign in when it asks. Then press the button again.
@@ -121,6 +122,8 @@ Two things prepare applications: the **Find, rate and apply** button, and the da
 career-ops-dashboard/
 ├── README.md              the front page
 ├── GUIDE.md               this page
+├── package.json           npm start, npm run demo, npm test
+├── .github/workflows/     the tests that run on every pull request
 ├── install-windows.cmd    double-click installer for Windows
 ├── install-mac.command    double-click installer for macOS
 └── career-ops/            upstream career-ops, with these additions:
@@ -130,13 +133,18 @@ career-ops-dashboard/
 
 Everything in `career-ops/` apart from `job-dashboard/`, those three `package.json` lines and a corrected `web/package-lock.json` is upstream career-ops, unchanged. The dashboard is a dependency-free Node server and a plain HTML, CSS and JavaScript page: see [its README](career-ops/job-dashboard/README.md).
 
+From the top folder:
+
 ```bash
-cd career-ops
-npm install
-npm run jobs:demo        # sample data, on a temporary copy
-npm run jobs:dashboard   # your data
-npm run jobs:test
+npm start              # your data; installs what is missing first
+npm run demo           # sample data, on a temporary copy
+npm test               # the quick tests, about 10 seconds
+npm run test:browser   # the page in a real browser, after npm start has downloaded one
 ```
+
+All four go through `career-ops/job-dashboard/start.mjs` or the tests beside it. After a `git pull`, `npm start` installs again only what changed. On every pull request GitHub starts a fresh clone the same way on Windows, macOS and Linux, and runs the Windows installer.
+
+To use data from another career-ops folder, set `CAREER_OPS_ROOT` to that folder before `npm start`.
 
 **Updating career-ops.** After a merge, run `npm ci` in `career-ops/web`. If it says the lock file is out of sync, run `npm install` there and commit the new `package-lock.json`, or new installs fall back to unpinned versions. Upstream releases are merged into `career-ops/` with `git fetch https://github.com/career-ops-hq/career-ops main` and `git merge -X subtree=career-ops FETCH_HEAD`. career-ops' built-in updater (`node update-system.mjs`) expects to be the top of its own git checkout, so it does not work in a clone of this repository; a ZIP download can't use it either, which is true of career-ops itself. Download the new ZIP and copy your `cv.md`, `config/`, `modes/_profile.md`, `portals.yml`, `data/`, `reports/` and `output/` over.
 

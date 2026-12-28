@@ -9,14 +9,12 @@ ask() { printf '%s (y/n) ' "$1"; read -r a; case "$a" in y|Y|yes|Yes) return 0 ;
 quit() { printf '\n%s\n' "$1"; printf 'Press Return to close. '; read -r _; exit 1; }
 # career-ops needs Node.js 22.19 or newer (see "engines" in package.json)
 node_ok() { command -v node >/dev/null 2>&1 && node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>23||(a===23&&b>=4)||(a===22&&b>=19)?0:1)'; }
-WHY="The lines above say why. If they mention the network, check your internet connection and run the installer again. Otherwise your computer is probably fine: download the newest version and try that one: https://github.com/RamySouilem/career-ops-dashboard"
-step() { "$@" || quit "That step didn't finish. $WHY"; }
 
 echo "career-ops: job dashboard installer"
 echo "Folder: $ROOT"
 echo "This takes 5 to 15 minutes and downloads about 600 MB. You can keep working meanwhile."
 
-say "Step 1 of 5: Node.js (runs career-ops)"
+say "Step 1 of 3: Node.js (runs career-ops)"
 if ! node_ok; then
   echo "career-ops needs Node.js version 22.19 or newer."
   if command -v brew >/dev/null 2>&1 && ask "Install Node.js now with Homebrew?"; then brew install node; fi
@@ -27,18 +25,10 @@ if ! node_ok; then
 fi
 echo "Node.js $(node --version) is ready."
 
-say "Step 2 of 5: career-ops itself"
-step npm install --no-fund --no-audit
+say "Step 2 of 3: the dashboard, a browser for PDFs, and the AI part"
+node job-dashboard/start.mjs --setup || quit "The install did not finish. The lines above say why. Run the installer again to retry: it skips what is already done."
 
-say "Step 3 of 5: the browser career-ops uses to make PDFs and read job pages"
-step npx --yes playwright install chromium
-
-say "Step 4 of 5: the AI part (rates jobs and writes CVs)"
-# npm ci installs the exact versions in package-lock.json, and refuses if that list is out of step
-# with package.json. npm install sorts that out by itself.
-(cd web && { npm ci --no-fund --no-audit || { echo "That did not work. Trying another way..."; npm install --no-fund --no-audit; }; } && npm run build) || quit "Installing the AI part didn't finish. $WHY"
-
-say "Step 5 of 5: an AI tool to do the reading and writing"
+say "Step 3 of 3: an AI tool to do the reading and writing"
 export PATH="$HOME/.local/bin:$PATH"
 if command -v claude >/dev/null 2>&1; then
   echo "Claude Code is installed."
