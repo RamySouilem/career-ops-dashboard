@@ -1301,7 +1301,7 @@ setInterval(() => { if (job?.state !== 'running' && !$('wizDlg').open) pollJob()
       float level = height / .09, line = floor(level + .5);
       float away = abs(level - line) / max(length(vec2(dFdx(level), dFdy(level))), .0001) / scale; // distance to the nearest line, px
       float half_ = mod(line, 4.) < .5 ? .8 : .45; // every fourth line heavier, as on a map
-      float alpha = 1. - smoothstep(half_ - .5 / scale, half_ + .5 / scale, away);
+      float alpha = exp(-pow(away / (half_ + .9), 2.)); // fades out softly, slightly out of focus
       gl_FragColor = vec4(ink * alpha, alpha);
     }`;
   let where;

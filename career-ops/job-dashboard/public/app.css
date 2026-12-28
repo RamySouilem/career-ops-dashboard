@@ -28,7 +28,7 @@
 html { scrollbar-color: var(--line) transparent; }
 body { margin: 0; font: 14px/1.5 var(--sans); background: var(--bg); color: var(--text); caret-color: var(--accent); }
 /* Contour lines behind everything (the end of app.js draws them): texture, never something to read */
-#backdrop { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; opacity: .17; }
+#backdrop { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; opacity: .09; }
 @media print { #backdrop { display: none; } }
 ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
