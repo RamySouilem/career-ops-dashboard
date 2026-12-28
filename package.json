@@ -1,0 +1,14 @@
+{
+  "name": "career-ops-dashboard",
+  "private": true,
+  "description": "Shortlist: a job search you run from one page in your browser, on top of career-ops",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "node career-ops/job-dashboard/start.mjs",
+    "demo": "node career-ops/job-dashboard/start.mjs --demo",
+    "setup": "node career-ops/job-dashboard/start.mjs --setup",
+    "test": "node career-ops/job-dashboard/start.mjs --test",
+    "test:browser": "node --test career-ops/job-dashboard/test/page.browser.mjs"
+  }
+}

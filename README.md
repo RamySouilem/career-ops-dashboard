@@ -8,21 +8,31 @@ A job search you run from one page in your browser. I built it for my own search
 
 It checks the job boards you pick and rates jobs from 1 to 5 against your CV. When one looks good, it can write a CV for that posting. You can apply yourself or let it fill in the form. It asks you before each application. If you link your Gmail, replies show up next to the job.
 
-## Install
+## Start it
 
-You need a Mac or a PC with Windows 10 or 11, and a [paid Claude plan](https://claude.com/pricing). It takes about 10 minutes and 1 GB of space. The installer gets everything else, and asks before it adds Node.js or Claude Code.
+You need [Node.js](https://nodejs.org) (the LTS version) and [Git](https://git-scm.com/downloads).
 
-1. [Download the zip](https://github.com/RamySouilem/career-ops-dashboard/archive/refs/heads/main.zip) and unzip it.
-2. Double-click `install-windows.cmd` or `install-mac.command`. Your computer may [block it](GUIDE.md#2-install) the first time.
-3. Open **Job search** on your desktop and follow the checklist.
+```bash
+git clone https://github.com/RamySouilem/career-ops-dashboard
+cd career-ops-dashboard
+npm start
+```
 
-If the install stops with "`npm ci` can only install packages when...", you have an old zip. Download it again.
+That's all. The first start installs everything and takes about 5 minutes, then the dashboard opens at http://localhost:4321. After that it starts in seconds. Stop it with `Ctrl+C`.
+
+**Just want a look?** `npm run demo` opens it with made-up jobs, ready in under a minute.
+
+**No terminal?** [Download the zip](https://github.com/RamySouilem/career-ops-dashboard/archive/refs/heads/main.zip), unzip it, and double-click `install-windows.cmd` or `install-mac.command`. Your computer may [block it](GUIDE.md#2-install) the first time.
+
+To rate jobs and write CVs you also need [Claude Code](https://code.claude.com/docs/en/quickstart), signed in once, with a [paid Claude plan](https://claude.com/pricing). Everything else works without it. Stuck? See [common problems](GUIDE.md#when-something-goes-wrong).
+
+## Let it apply
 
 **Find, rate and apply** looks for jobs in the countries you pick, rates them, and writes a CV and letter for the good ones. Then it waits. Press **Apply** on the ones you want and it sends them. It needs [a few files from you](GUIDE.md#before-you-let-it-apply) first.
 
 Your files stay on your computer, but the AI has to read your CV and the job postings, so those go to Claude. [What gets sent where](GUIDE.md#your-data-stays-on-your-computer).
 
-There's a longer [guide](GUIDE.md), a list of [common problems](GUIDE.md#when-something-goes-wrong), and [notes for developers](GUIDE.md#for-developers).
+There's a longer [guide](GUIDE.md), and [notes for developers](GUIDE.md#for-developers) with the tests.
 
 ## Credits
 

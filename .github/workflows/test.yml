@@ -1,0 +1,74 @@
+name: Test
+
+# A fresh clone, started the way the README says, on the systems people use.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fresh-clone:
+    name: ${{ matrix.os }}, Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+        node: [22, 24]
+    defaults:
+      run:
+        shell: bash
+    env:
+      NO_OPEN: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - name: npm test
+        run: npm test
+      - name: npm start, until the page answers
+        run: |
+          npm start > start.log 2>&1 &
+          for i in $(seq 1 240); do
+            if curl -sf http://localhost:4321/api/state > state.json; then break; fi
+            sleep 5
+          done
+          cat start.log
+          grep -q '"rows"' state.json
+          if grep -q 'did not install' start.log; then exit 1; fi
+          # The AI part is in, and the dashboard sees it
+          curl -sf http://localhost:4321/api/ai | tee ai.json
+          grep -q '"installed":true' ai.json
+      - name: The page in a real browser
+        run: npm run test:browser
+
+  windows-installer:
+    name: install-windows.cmd
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Run it, answering no to every question
+        shell: cmd
+        run: (for /l %%i in (1,1,20) do @echo n) | install-windows.cmd
+      - name: The desktop icon is there
+        shell: pwsh
+        run: |
+          $link = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Job search.lnk'
+          if (-not (Test-Path $link)) { throw "No icon at $link" }
